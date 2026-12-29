@@ -33,9 +33,9 @@ canvas{display:block;width:100%;background:var(--deep);touch-action:manipulation
 .play button{min-height:64px}#pp{font-size:20px;font-weight:900}
 .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.seg button{min-height:60px;padding:6px;font-weight:900}
 .seg [aria-pressed=true],.only[aria-pressed=true]{background:var(--ink);color:var(--deep);border-color:var(--ink)}
-.ch{display:grid;grid-template-columns:5em minmax(0,1fr) 3.1em 3.6em;align-items:center;gap:8px;margin-bottom:8px}
+.ch{display:grid;grid-template-columns:3.7em minmax(0,1fr) 2.7em 50px 50px;align-items:center;gap:6px;margin-bottom:8px}
 .ch button{min-height:44px;padding:4px;font-size:15px}.ch output{text-align:right;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
-.nm[aria-pressed=true]{border-color:var(--c);color:var(--c)}.nm[aria-pressed=false]{color:var(--soft);text-decoration:line-through}
+.nm{color:var(--c);font-weight:700;font-size:15px;white-space:nowrap}.ch.off .nm{color:var(--soft)}.ch .mu,.ch .only{font-size:13px;padding-inline:0}.mu[aria-pressed=true]{background:var(--drum);border-color:var(--drum);color:#1c0a05}.seg button{font-size:15px}
 .ch.off input{opacity:.35}
 .opt{display:grid;gap:8px}.opt label{display:flex;gap:12px;align-items:flex-start;border:1.5px solid var(--line);border-radius:10px;padding:12px 14px;cursor:pointer}.opt label:has(:checked){border-color:var(--ink);background:var(--deep)}
 .opt input{width:22px;height:22px;margin:3px 0 0;accent-color:var(--drum);flex:none}.opt span{font-size:14px;color:var(--soft)}.opt b{display:block;font-size:17px;color:var(--ink)}
@@ -89,7 +89,7 @@ html:has(.playing){height:100%}body.playing{height:100%;min-height:440px}.playin
 </div>
 <div id="v2" class="stack" hidden aria-live="polite">
   <p class="name" id="stage">準備中</p><div class="bar"><i id="pg"></i></div>
-  <p class="soft" id="eta"></p><p class="soft">終わるまで、この画面を開いたままにしてください。</p>
+  <p class="soft" id="eta"></p><p class="soft">終わるまで、別のアプリに移っても続くようにしています。止まっていたら、この画面に戻ると続きから進みます。アプリを完全に閉じると、最初からやり直しです。</p>
 </div>
 <div id="v3" class="pl" hidden>
   <div class="hd"><p class="name" id="song"></p><button id="b3">曲を変える</button></div>
@@ -97,7 +97,7 @@ html:has(.playing){height:100%}body.playing{height:100%;min-height:440px}.playin
   <div class="play"><button id="top">頭へ</button><button id="pp" class="main">再生</button><button id="bk">5秒戻る</button></div>
   <div class="pn">
     <div class="tabs" role="tablist"><button id="t0" role="tab" aria-controls="q0">音量</button><button id="t1" role="tab" aria-controls="q1">テンポ・くり返し</button></div>
-    <div id="q0" role="tabpanel"><div class="seg"><button id="p0">ドラム消し</button><button id="p1">ドラムだけ</button><button id="p2">全部鳴らす</button></div><div id="mix"></div></div>
+    <div id="q0" role="tabpanel"><div class="seg"><button id="p0">DRUM MUTE</button><button id="p1">DRUM SOLO</button><button id="p2">ALL</button></div><div id="mix"></div></div>
     <div id="q1" role="tabpanel" hidden>
       <label class="row">テンポ<input id="sp" type="range" min="50" max="120" value="100"><output id="osp"></output></label>
       <div class="loop"><button id="sa">ここから</button><button id="am" aria-label="始まりを0.1秒前へ">−</button><button id="ap" aria-label="始まりを0.1秒後へ">＋</button></div>
@@ -126,6 +126,7 @@ function audio(){
 }
 /* iPhoneの消音モード対策：再生中だけ無音の曲を流し、「音楽の再生」として扱ってもらう */
 const hush=new Audio(new URL('silence.mp3',document.baseURI).href);hush.loop=true;hush.preload='auto';hush.setAttribute('playsinline','');hush.setAttribute('x-webkit-airplay','deny');
+fetch(hush.src).then(r=>r.blob()).then(b=>{if(hush.paused)hush.src=URL.createObjectURL(b)}).catch(()=>{});
 function unmute(v){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
   if(!v){hush.pause();return}
   const p=hush.play();p&&p.catch(()=>{});
@@ -172,8 +173,14 @@ async function recall(x){
 async function open(buf,name,d){
   fail('');title=name;raw=buf;demo=!!d;$('pick').textContent=name;$('short').textContent=d?'この30秒で試す':'最初の30秒だけ試す';$('full').hidden=demo;show(1);
 }
+/* 別のアプリに移っても作業が続くように、終わるまで無音の曲を流し、画面も自動で消えないようにする */
+let work=false,wlock;
+function awake(){try{navigator.wakeLock?.request('screen').then(l=>{wlock=l;if(!work)l.release()}).catch(()=>{})}catch{}}
+function hold(v){work=v;if(v){unmute(true);awake();label('曲を分けています')}else{if(!on)unmute(false);try{wlock?.release()}catch{}}}
+const label=t=>{try{navigator.mediaSession.metadata=new MediaMetadata({title:t,artist:'ドラム消し練習'})}catch{}};
+const seen=()=>document.hidden?new Promise(ok=>{const f=()=>{if(!document.hidden){document.removeEventListener('visibilitychange',f);ok()}};document.addEventListener('visibilitychange',f)}):Promise.resolve();
 async function run(sec){
-  if(busy)return;busy=true;const mode=$('m5').checked?'five':'two';if(mode==='five')sec=Math.min(sec,480);audio();fail('');show(2);stage('曲を読み込んでいます',0);$('eta').textContent='';
+  if(busy)return;busy=true;const mode=$('m5').checked?'five':'two';if(mode==='five')sec=Math.min(sec,480);audio();fail('');show(2);stage('曲を読み込んでいます',0);$('eta').textContent='';hold(true);
   try{
     let ab;try{ab=await new Promise((ok,no)=>{const p=ctx.decodeAudioData(raw.slice(0),ok,no);p&&p.catch&&p.catch(no)})}
     catch{throw new Error('この曲は読めませんでした。保護された配信曲か、対応していない形式です。MP3、M4A、WAVのファイルで試してください。')}
@@ -181,8 +188,9 @@ async function run(sec){
     const L=i16(0),R=i16(1);ab=null;
     const cutAt=n===sec*SR&&sec>30,t0=performance.now(),d=await separate(mode,L,R);
     load(L,R,mode,d.out,{sec:(performance.now()-t0)/1000,main:d.main,cut:cutAt});
-    if(!demo)save(mode,[L,R,...d.out]);
+    if(!demo)await save(mode,[L,R,...d.out]);
   }catch(e){fail(e.message||String(e));show(raw?1:0)}
+  hold(false);
   busy=false;
 }
 const stage=(t,p)=>{$('stage').textContent=t;$('pg').style.width=(p*100).toFixed(1)+'%'};
@@ -200,8 +208,11 @@ async function down(url,total,cb){ // 大きい部品は2つに分けて置い�
   const a=await piece(url+'.1',total,cb),b=await piece(url+'.2',total,n=>cb(Math.min(total,a.byteLength+n)));
   return new Blob([a,b]).arrayBuffer();
 }
-async function piece(url,total,cb){
-  const r=await fetch(new URL(url,document.baseURI));if(!r.ok)throw new Error('部品を読み込めませんでした（'+url+' '+r.status+'）');
+async function piece(url,total,cb){ // 途中で切れたら、画面に戻ってから続きをやり直す
+  for(let i=0;;i++)try{return await fetchPiece(url,total,cb)}catch(e){if(i>=4||e.stop)throw e.stop?e:new Error('部品の読み込みが途中で切れました。電波を確認して、もう一度押してください。');await seen();await new Promise(r=>setTimeout(r,800*(i+1)))}
+}
+async function fetchPiece(url,total,cb){
+  const r=await fetch(new URL(url,document.baseURI));if(!r.ok)throw Object.assign(new Error('部品を読み込めませんでした（'+url+' '+r.status+'）'),{stop:r.status===404});
   if(!r.body){const b=await r.arrayBuffer();cb(b.byteLength);return b}
   const rd=r.body.getReader(),o=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;o.push(value);n+=value.length;cb(Math.min(n,total))}
   return new Blob(o).arrayBuffer();
@@ -237,8 +248,8 @@ function load(L,R,mode,out,st){
   if(mode!=='five')S.st.reverse();S.rest=S.st.findIndex(t=>!t.L);
   const dr=S.st.find(t=>t.k==='drums'),dL=dr.L,dR=dr.R;pos=0;A=B=null;loop=false;
   for(const t of S.st){t.g=ctx.createGain();t.g.gain.value=0;t.g.connect(bus)}
-  $('mix').innerHTML=S.st.map((t,i)=>`<div class="ch" style="--c:${COL[t.k]}"><button class="nm" id="n${i}">${NAMES[t.k]}</button><input id="g${i}" type="range" min="0" max="150" value="100" aria-label="${NAMES[t.k]}の音量"><output id="og${i}"></output><button class="only" id="o${i}" aria-label="${NAMES[t.k]}だけ聴く">だけ</button></div>`).join('');
-  S.st.forEach((t,i)=>{$('n'+i).onclick=()=>{if(S.solo!=null){S.solo=null;t.on=true}else t.on=!t.on;gains();ui()};$('g'+i).oninput=e=>{t.vol=+e.target.value;gains();ui()};$('o'+i).onclick=()=>{S.solo=S.solo===i?null:i;gains();ui()}});
+  $('mix').innerHTML=S.st.map((t,i)=>`<div class="ch" style="--c:${COL[t.k]}"><span class="nm">${NAMES[t.k]}</span><input id="g${i}" type="range" min="0" max="150" value="100" aria-label="${NAMES[t.k]}の音量"><output id="og${i}"></output><button class="mu" id="n${i}" aria-label="${NAMES[t.k]}をミュート">MUTE</button><button class="only" id="o${i}" aria-label="${NAMES[t.k]}をソロ">SOLO</button></div>`).join('');
+  S.st.forEach((t,i)=>{$('n'+i).onclick=()=>{if(S.solo!=null){S.solo=null;t.on=false}else t.on=!t.on;gains();ui()};$('g'+i).oninput=e=>{t.vol=+e.target.value;gains();ui()};$('o'+i).onclick=()=>{S.solo=S.solo===i?null:i;gains();ui()}});
   gains();
   const k=S.k=441,m=Math.ceil(S.n/k);S.ed=new Float32Array(m);S.eb=new Float32Array(m);
   for(let i=0;i<m;i++){let d=0,b=0;for(let j=i*k,e=Math.min(S.n,j+k);j<e;j+=3){d=Math.max(d,Math.abs(dL[j]));b=Math.max(b,Math.abs(L[j]-dL[j]))}S.ed[i]=d/32768;S.eb[i]=b/32768}
@@ -296,7 +307,7 @@ function ui(){
   $('pp').textContent=on?'止める':'再生';
   $('t1').textContent='テンポ '+$('sp').value+'%・くり返し'+(loop?'中':'');
   $('osp').textContent=$('sp').value+'%';fill($('sp'));
-  if(S){S.st.forEach((t,i)=>{const e=$('g'+i),h=heard(i);$('og'+i).textContent=t.vol+'%';fill(e);e.parentNode.classList.toggle('off',!h);$('n'+i).setAttribute('aria-pressed',h);$('o'+i).setAttribute('aria-pressed',S.solo===i)});
+  if(S){S.st.forEach((t,i)=>{const e=$('g'+i),h=heard(i);$('og'+i).textContent=t.vol+'%';fill(e);e.parentNode.classList.toggle('off',!h);$('n'+i).setAttribute('aria-pressed',S.solo==null&&!t.on);$('o'+i).setAttribute('aria-pressed',S.solo===i)});
     const d=S.st.findIndex(t=>t.k==='drums'),z=S.solo,rest=S.st.every((t,i)=>i===d||t.on);[z==null&&rest&&!S.st[d].on,z===d,z==null&&rest&&S.st[d].on].forEach((v,i)=>$('p'+i).setAttribute('aria-pressed',v))}
   $('sa').textContent='ここから'+(A!=null?' '+mmss1(A/SR):'');$('sb').textContent='ここまで'+(B!=null?' '+mmss1(B/SR):'');
   $('lp').disabled=A==null||B==null;$('am').disabled=$('ap').disabled=A==null;$('bm').disabled=$('bp').disabled=B==null;$('cl').disabled=A==null&&B==null;
@@ -335,8 +346,8 @@ $('sa').onclick=()=>{const p=here();if(!setAB(p,B))setAB(p,null);if(B==null)loop
 $('sb').onclick=()=>{const p=here();if(setAB(A??0,p)){loop=true;seek(A);ui()}};
 $('am').onclick=()=>setAB(A-SR*.1,B);$('ap').onclick=()=>setAB(A+SR*.1,B);$('bm').onclick=()=>setAB(A,B-SR*.1);$('bp').onclick=()=>setAB(A,B+SR*.1);
 $('lp').onclick=()=>{loop=!loop;if(loop)seek(A);ui();keep()};$('cl').onclick=()=>{A=B=null;loop=false;ui();draw();keep()};
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&on){audio();pump()}});
-window.__t={hush,get S(){return S},here,seek,get on(){return on},chunk};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(on){audio();pump()}if(work){awake();if(hush.paused)hush.play().catch(()=>{})}});
+window.__t={hush,get work(){return work},get S(){return S},here,seek,get on(){return on},chunk};
 ui();
 }
 </script>
