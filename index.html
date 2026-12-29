@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="robots" content="noindex"><meta name="theme-color" content="#0c2a30"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ドラム消し">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#0c2a30"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Woodshed">
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
 <style>:root{padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}</style>
-<title>ドラム消し練習</title>
+<title>Woodshed</title>
 <meta name="claude:search" content="曲のファイルを読み込むと、AIが音を楽器ごとに分け、ドラムを消したり、ドラムだけを聴いたりして練習できるプレーヤー。歌、ドラム、ベース、ピアノ、その他の音量、テンポ、くり返し区間を変えられる。濃い青緑の画面にドラムの波形が流れる。マイナスワン、ドラムレス再生の試作。">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap">
@@ -26,7 +26,7 @@ button:disabled{opacity:.4}
 .name{font-weight:900;font-size:20px;overflow-wrap:anywhere;line-height:1.35}
 .bar{height:14px;border-radius:7px;background:var(--deep);overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--drum)}
 .msg{background:#fff1ec;color:#5b1608;border-radius:10px;padding:12px 14px}
-canvas{display:block;width:100%;background:var(--deep);touch-action:manipulation}
+canvas{display:block;width:100%;background:var(--deep);touch-action:manipulation}#big,#all{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#big{cursor:grab}
 #big{height:210px;border-radius:12px 12px 0 0}#all{height:60px;border-radius:0 0 12px 12px;border-top:2px solid var(--bg);cursor:pointer}
 .time{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums;font-weight:700;margin-top:6px}
 .play{display:grid;grid-template-columns:1fr 1.6fr 1fr;gap:10px}
@@ -50,6 +50,7 @@ section{border-top:1.5px solid var(--line);padding-top:14px}h2{font-size:17px;fo
 #lp[aria-pressed=true]{background:var(--back);border-color:var(--back);color:#06272b}
 #lib{border:0;padding:0}.sv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-bottom:8px}.sv button:first-child{text-align:left;line-height:1.35;background:var(--deep)}.sv b,.sv span{display:block;overflow-wrap:anywhere}.sv span{font-size:13px;font-weight:500;color:var(--soft)}
 #toast{position:absolute;left:8px;right:8px;bottom:8px;background:var(--ink);color:var(--deep);border-radius:8px;padding:8px 12px;font-size:14px;font-weight:700}
+#call[aria-pressed=true]{background:var(--back);border-color:var(--back);color:#06272b}.nc{grid-template-columns:6em minmax(0,1fr) 3.6em}.seg button{font-size:14px!important;padding-inline:2px!important}
 .bx{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:6px}
 .bx button{min-height:56px;font-size:24px;font-weight:900;padding:2px;color:var(--soft);background:var(--deep)}.bx [aria-pressed=true]{background:#7fc4c040;border-color:var(--back);color:var(--ink)}
 .bx .hit{border-color:#fff;box-shadow:inset 0 0 0 2px #fff}.bx .hit[aria-pressed=true]{background:var(--drum);border-color:var(--drum);color:#1c0a05;box-shadow:none}
@@ -74,58 +75,61 @@ html:has(.playing){height:100%}body.playing{height:100%;min-height:440px}.playin
 .pl{--h:clamp(34px,10.5vh,42px);grid-template:auto minmax(60px,1fr) auto/minmax(0,1fr) minmax(0,1.1fr);grid-template-areas:"h n" "w n" "p n";column-gap:16px}.tabs button{min-height:34px}.tabs{margin-bottom:5px}.pl .ch{margin-bottom:3px}}
 </style>
 </head><body>
-<header><h1>ドラム消し練習</h1></header>
+<header><h1>Woodshed</h1></header>
 <main>
 <div id="v0" class="stack">
   <p>曲を選ぶと、この端末の中で音を楽器ごとに分けて、保存します。曲は外に送られません。</p>
-  <label class="file main">曲を選ぶ<input id="file" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.aif,.aiff,.flac"></label>
-  <section id="lib" hidden><h2>保存した曲</h2><div id="list"></div></section>
-  <button id="gom">メトロノームだけ使う</button>
-  <button id="demo">お試し曲で音を聴いてみる（30秒）</button>
+  <label class="file main">OPEN SONG<input id="file" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.aif,.aiff,.flac"></label>
+  <section id="lib" hidden><h2>MY SONGS</h2><div id="list"></div></section>
+  <button id="call" aria-pressed="false">通話しながら使う OFF</button>
+  <p class="soft" id="calln" hidden>通話を切らずに音を混ぜます。この間は、iPhoneが消音モードだと音が出ません。曲を分けるときは、画面を開いたままにしてください。</p>
+  <button id="gom">METRONOME</button>
+  <button id="demo">TRY DEMO（30秒）</button>
   <p class="soft">使える曲：CDから取り込んだ曲、購入した曲のファイル。Apple Musicの配信曲は保護されていて読めません。</p>
   <p class="soft">お試し曲：Karissa Hobbs “Let's Go Fishin'” の抜粋（<a style="color:inherit" href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>）</p>
 </div>
 <div id="v1" class="stack" hidden>
   <p class="name" id="pick"></p>
   <div class="opt" role="radiogroup" aria-label="分け方">
-    <label><input type="radio" name="mode" id="m2" value="two" checked><span><b>ドラムと伴奏</b>速い。初回の読み込み約30MB</span></label>
-    <label><input type="radio" name="mode" id="m5" value="five"><span><b>楽器ごとに5つ</b>歌、ドラム、ベース、ピアノ、その他（ギターはここ）。時間がかかる。初回の読み込み約110MB、1曲8分まで</span></label>
+    <label><input type="radio" name="mode" id="m2" value="two" checked><span><b>DRUMS + BACKING</b>ドラムと伴奏の2つ。速い。初回の読み込み約30MB</span></label>
+    <label><input type="radio" name="mode" id="m5" value="five"><span><b>5 PARTS</b>歌、ドラム、ベース、ピアノ、その他（ギターはここ）。時間がかかる。初回の読み込み約110MB、1曲8分まで</span></label>
   </div>
-  <button id="short" class="main">最初の30秒だけ試す</button>
-  <button id="full">1曲まるごと</button>
-  <button id="b1">別の曲にする</button>
+  <button id="short" class="main">FIRST 30 SEC</button>
+  <button id="full">FULL SONG</button>
+  <button id="b1">BACK</button>
 </div>
 <div id="v2" class="stack" hidden aria-live="polite">
   <p class="name" id="stage">準備中</p><div class="bar"><i id="pg"></i></div>
   <p class="soft" id="eta"></p><p class="soft">終わるまで、別のアプリに移っても続くようにしています。止まっていたら、この画面に戻ると続きから進みます。アプリを完全に閉じると、最初からやり直しです。</p>
 </div>
 <div id="v4" class="mt" hidden>
-  <div class="hd"><p class="name">メトロノーム</p><button id="mx">戻る</button></div>
+  <div class="hd"><p class="name">METRONOME</p><button id="mx">BACK</button></div>
   <div class="pw"><canvas id="pen" role="img" aria-label="メトロノームの振り子"></canvas></div>
   <div class="bpm"><button id="m-" aria-label="1遅く">−</button><p><b id="mb">120</b> BPM</p><button id="m+" aria-label="1速く">＋</button></div>
   <input id="mr" type="range" min="30" max="260" value="120" aria-label="速さ">
   <div class="bx" id="bxA"></div>
-  <div class="play two"><button id="mt">TAP</button><button id="mg" class="main">スタート</button></div>
+  <div class="play two"><button id="mt">TAP</button><button id="mg" class="main">START</button></div>
 </div>
 <div id="v3" class="pl" hidden>
-  <div class="hd"><p class="name" id="song"></p><button id="b3">曲を変える</button></div>
+  <div class="hd"><p class="name" id="song"></p><button id="b3">SONGS</button></div>
   <div class="wv"><div class="bw"><canvas id="big" aria-label="ドラムの波形"></canvas><canvas id="pen2" role="img" aria-label="曲に合わせて動く振り子" hidden></canvas><p id="toast" role="status" hidden></p><span id="now">0:00</span><span id="tot"></span></div><canvas id="all" aria-label="曲全体。触れた場所へ移動"></canvas></div>
-  <div class="play"><button id="top">頭へ</button><button id="pp" class="main">再生</button><button id="bk">5秒戻る</button></div>
+  <div class="play"><button id="top">TOP</button><button id="pp" class="main">PLAY</button><button id="bk">−5 SEC</button></div>
   <div class="pn">
-    <div class="tabs" role="tablist"><button id="t0" role="tab" aria-controls="q0">音量</button><button id="t1" role="tab" aria-controls="q1">テンポ・くり返し</button><button id="t2" role="tab" aria-controls="q2">メトロノーム</button></div>
-    <div id="q0" role="tabpanel"><div class="seg"><button id="p0">DRUM MUTE</button><button id="p1">DRUM SOLO</button><button id="p2">ALL</button></div><div id="mix"></div></div>
+    <div class="tabs" role="tablist"><button id="t0" role="tab" aria-controls="q0">VOLUME</button><button id="t1" role="tab" aria-controls="q1">TEMPO / LOOP</button><button id="t2" role="tab" aria-controls="q2">METRONOME</button></div>
+    <div id="q0" role="tabpanel"><div class="seg"><button id="p0">MINUS ONE</button><button id="p1">DRUMS ONLY</button><button id="p2">ALL</button></div><div id="mix"></div></div>
     <div id="q1" role="tabpanel" hidden>
-      <label class="row">テンポ<input id="sp" type="range" min="50" max="120" value="100"><output id="osp"></output></label>
-      <div class="loop"><button id="sa">ここから</button><button id="am" aria-label="始まりを0.1秒前へ">−</button><button id="ap" aria-label="始まりを0.1秒後へ">＋</button></div>
-      <div class="loop"><button id="sb">ここまで</button><button id="bm" aria-label="終わりを0.1秒前へ">−</button><button id="bp" aria-label="終わりを0.1秒後へ">＋</button></div>
-      <div class="two"><button id="lp" aria-pressed="false">くり返し オフ</button><button id="cl">区間を消す</button></div>
-      <p class="soft" id="stat"></p>
+      <label class="row">TEMPO<input id="sp" type="range" min="50" max="120" value="100"><output id="osp"></output></label>
+      <div class="loop"><button id="sa">FROM</button><button id="am" aria-label="始まりを0.1秒前へ">−</button><button id="ap" aria-label="始まりを0.1秒後へ">＋</button></div>
+      <div class="loop"><button id="sb">TO</button><button id="bm" aria-label="終わりを0.1秒前へ">−</button><button id="bp" aria-label="終わりを0.1秒後へ">＋</button></div>
+      <div class="two"><button id="lp" aria-pressed="false">LOOP OFF</button><button id="cl">CLEAR</button></div>
+      <label class="row nc">NOISE CUT<input id="nz" type="range" min="0" max="100" value="50" style="--c:var(--drum)"><output id="onz"></output></label>
+      <p id="stat" hidden></p>
     </div>
     <div id="q2" role="tabpanel" hidden>
       <div class="bx" id="bxB"></div>
-      <label class="row">カチカチ<input id="mv" type="range" min="0" max="150" value="100"><output id="omv"></output></label>
-      <div class="seg"><button id="mon" aria-pressed="false">音 OFF</button><button id="one">今が1拍目</button><button id="stap">TAP合わせ</button></div>
-      <div class="hv"><button id="hlf">半分</button><p id="sb1"></p><button id="dbl">倍</button></div>
+      <label class="row">CLICK<input id="mv" type="range" min="0" max="150" value="100"><output id="omv"></output></label>
+      <div class="seg"><button id="mon" aria-pressed="false">CLICK OFF</button><button id="one">BEAT 1 = NOW</button><button id="stap">TAP SYNC</button></div>
+      <div class="hv"><button id="hlf">HALF</button><p id="sb1"></p><button id="dbl">DOUBLE</button></div>
     </div>
   </div>
 </div>
@@ -139,9 +143,9 @@ const fail=t=>{$('err').textContent=t;$('err').hidden=!t};
 const mmss=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 const mmss1=s=>{const d=Math.round(s*10);return Math.floor(d/600)+':'+String(Math.floor(d%600/10)).padStart(2,'0')+'.'+d%10};
 let ctx,bus,raw=null,title='',S=null,busy=false,demo=false;
-const NAMES={vocals:'歌',drums:'ドラム',bass:'ベース',piano:'ピアノ',other:'その他',back:'伴奏'},COL={vocals:'#f2b8d0',drums:'#ff7354',bass:'#b9b4ff',piano:'#ffe08a',other:'#7fc4c0',back:'#7fc4c0'};
+const NAMES={vocals:'Vocal',drums:'Drums',bass:'Bass',piano:'Piano',other:'Other',back:'Backing'},COL={vocals:'#f2b8d0',drums:'#ff7354',bass:'#b9b4ff',piano:'#ffe08a',other:'#7fc4c0',back:'#7fc4c0'};
 function audio(){
-  if(!ctx){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
+  if(!ctx){sess();
     const C=window.AudioContext||window.webkitAudioContext;ctx=new C({sampleRate:SR});
     const c=bus=ctx.createDynamicsCompressor();c.threshold.value=-2;c.ratio.value=20;c.knee.value=0;c.attack.value=.002;c.release.value=.08;c.connect(ctx.destination)}
   if(ctx.state!=='running')ctx.resume().catch(()=>{});
@@ -149,10 +153,12 @@ function audio(){
 /* iPhoneの消音モード対策：再生中だけ無音の曲を流し、「音楽の再生」として扱ってもらう */
 const hush=new Audio(new URL('silence.mp3',document.baseURI).href);hush.loop=true;hush.preload='auto';hush.setAttribute('playsinline','');hush.setAttribute('x-webkit-airplay','deny');
 fetch(hush.src).then(r=>r.blob()).then(b=>{if(hush.paused)hush.src=URL.createObjectURL(b)}).catch(()=>{});
-function unmute(v){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
+let call=false;try{call=localStorage.getItem('call')==='1'}catch{}
+const sess=()=>{try{if(navigator.audioSession)navigator.audioSession.type=call?'ambient':'playback'}catch{}}; // ambient：ほかのアプリの音を止めずに混ぜる
+function unmute(v){sess();if(call){hush.pause();return}
   if(!v){hush.pause();return}
   const p=hush.play();p&&p.catch(()=>{});
-  try{const m=navigator.mediaSession;if(m){m.metadata=new MediaMetadata({title,artist:'ドラム消し練習'});m.setActionHandler('play',()=>{if(S&&!on)start()});m.setActionHandler('pause',()=>stop())}}catch{}}
+  try{const m=navigator.mediaSession;if(m){m.metadata=new MediaMetadata({title,artist:'Woodshed'});m.setActionHandler('play',()=>{if(S&&!on)start()});m.setActionHandler('pause',()=>stop())}}catch{}}
 /* 保存：分けた曲をこの端末の中だけに残す */
 let dbp;
 function db(store,how,fn){
@@ -179,9 +185,9 @@ async function library(){
   l.sort((a,b)=>b.at-a.at);$('lib').hidden=!l.length;const box=$('list');box.textContent='';
   for(const x of l){
     const r=document.createElement('div'),b=document.createElement('button'),n=document.createElement('b'),t=document.createElement('span'),d=document.createElement('button');
-    r.className='sv';n.textContent=x.name;t.textContent=mmss(x.n/SR)+'・'+(x.mode==='five'?'楽器ごとに5つ':'ドラムと伴奏')+'・'+Math.round(x.n*2*x.c/1048576)+'MB';d.textContent='消す';b.append(n,t);r.append(b,d);box.append(r);
+    r.className='sv';n.textContent=x.name;t.textContent=mmss(x.n/SR)+'・'+(x.mode==='five'?'5 PARTS':'DRUMS + BACKING')+'・'+Math.round(x.n*2*x.c/1048576)+'MB';d.textContent='DELETE';b.append(n,t);r.append(b,d);box.append(r);
     b.onclick=()=>recall(x);
-    d.onclick=()=>{if(d.dataset.y){wipe(x.id,x.c).catch(()=>{}).then(library)}else{d.dataset.y=1;d.textContent='本当に消す';setTimeout(()=>{delete d.dataset.y;d.textContent='消す'},4000)}};
+    d.onclick=()=>{if(d.dataset.y){wipe(x.id,x.c).catch(()=>{}).then(library)}else{d.dataset.y=1;d.textContent='本当に？';setTimeout(()=>{delete d.dataset.y;d.textContent='DELETE'},4000)}};
   }
 }
 async function recall(x){
@@ -193,13 +199,13 @@ async function recall(x){
 }
 /* 読み込み */
 async function open(buf,name,d){
-  fail('');title=name;raw=buf;demo=!!d;$('pick').textContent=name;$('short').textContent=d?'この30秒で試す':'最初の30秒だけ試す';$('full').hidden=demo;show(1);
+  fail('');title=name;raw=buf;demo=!!d;$('pick').textContent=name;$('short').textContent=d?'START':'FIRST 30 SEC';$('full').hidden=demo;show(1);
 }
 /* 別のアプリに移っても作業が続くように、終わるまで無音の曲を流し、画面も自動で消えないようにする */
 let work=false,wlock;
 function awake(){try{navigator.wakeLock?.request('screen').then(l=>{wlock=l;if(!work)l.release()}).catch(()=>{})}catch{}}
 function hold(v){work=v;if(v){unmute(true);awake();label('曲を分けています')}else{if(!on)unmute(false);try{wlock?.release()}catch{}}}
-const label=t=>{try{navigator.mediaSession.metadata=new MediaMetadata({title:t,artist:'ドラム消し練習'})}catch{}};
+const label=t=>{if(!call)try{navigator.mediaSession.metadata=new MediaMetadata({title:t,artist:'Woodshed'})}catch{}};
 const seen=()=>document.hidden?new Promise(ok=>{const f=()=>{if(!document.hidden){document.removeEventListener('visibilitychange',f);ok()}};document.addEventListener('visibilitychange',f)}):Promise.resolve();
 async function run(sec){
   if(busy)return;busy=true;const mode=$('m5').checked?'five':'two';if(mode==='five')sec=Math.min(sec,480);audio();fail('');show(2);stage('曲を読み込んでいます',0);$('eta').textContent='';hold(true);
@@ -260,7 +266,7 @@ async function separate(mode,L,R){
   catch(e){throw new Error('うまく分けられませんでした。この文字を教えてください：'+(why?'［1］'+why+' ':'')+'［2］'+(e.message||e))}
 }
 /* 再生：短い音のかたまりを少し先まで並べていく。テンポを変えても音程は変えない */
-const W=2048,HP=1024,CH=4,hw=new Float32Array(W).map((_,i)=>.5-.5*Math.cos(2*Math.PI*i/W));
+const W=2048,HP=1024,CH=4,nb=new Float32Array(W),hw=new Float32Array(W).map((_,i)=>.5-.5*Math.cos(2*Math.PI*i/W));
 let on=false,pos=0,natural=0,when=0,q=[],live=new Set(),tm,A=null,B=null,loop=false,tail;
 const speed=()=>$('sp').value/100;
 function load(L,R,mode,out,st){
@@ -270,7 +276,7 @@ function load(L,R,mode,out,st){
   if(mode!=='five')S.st.reverse();S.rest=S.st.findIndex(t=>!t.L);
   S.bt=null;const dr=S.st.find(t=>t.k==='drums'),dL=dr.L,dR=dr.R;pos=0;A=B=null;loop=false;
   for(const t of S.st){t.g=ctx.createGain();t.g.gain.value=0;t.g.connect(bus)}
-  $('mix').innerHTML=S.st.map((t,i)=>`<div class="ch" style="--c:${COL[t.k]}"><span class="nm">${NAMES[t.k]}</span><input id="g${i}" type="range" min="0" max="150" value="100" aria-label="${NAMES[t.k]}の音量"><output id="og${i}"></output><button class="mu" id="n${i}" aria-label="${NAMES[t.k]}をミュート">MUTE</button><button class="only" id="o${i}" aria-label="${NAMES[t.k]}をソロ">SOLO</button></div>`).join('');
+  $('mix').innerHTML=S.st.map((t,i)=>`<div class="ch" style="--c:${COL[t.k]}"><span class="nm">${NAMES[t.k]}</span><input id="g${i}" type="range" min="0" max="150" value="100" aria-label="${NAMES[t.k]}の音量"><output id="og${i}"></output><button class="mu" id="n${i}" aria-label="${NAMES[t.k]}をミュート">MUTE</button><button class="only" id="o${i}" aria-label="${NAMES[t.k]}だけ聴く">ONLY</button></div>`).join('');
   S.st.forEach((t,i)=>{$('n'+i).onclick=()=>{if(S.solo!=null){S.solo=null;t.on=false}else t.on=!t.on;gains();ui()};$('g'+i).oninput=e=>{t.vol=+e.target.value;gains();ui()};$('o'+i).onclick=()=>{S.solo=S.solo===i?null:i;gains();ui()}});
   gains();
   const k=S.k=441,m=Math.ceil(S.n/k);S.ed=new Float32Array(m);S.eb=new Float32Array(m);
@@ -299,7 +305,7 @@ function chunk(){
     const p=wrap?Math.round(pos):best(pos);marks.push(pos);
     const f=o.map(()=>new Float32Array(W)),i0=Math.max(0,-p),i1=Math.min(W,S.n-p);
     for(let c=0;c<2;c++){const m=c?S.R:S.L,fr=f[r+c];for(let i=i0;i<i1;i++)fr[i]=m[p+i]*hw[i]/32768;
-      for(let t=0;t<T;t++){if(t===S.rest)continue;const a=src[t*2+c],ft=f[t*2+c];for(let i=i0;i<i1;i++){const v=a[p+i]*hw[i]/32768;ft[i]=v;fr[i]-=v}}}
+      for(let t=0;t<T;t++){if(t===S.rest)continue;let a=src[t*2+c],z=p;const ft=f[t*2+c];if(S.gl&&S.st[t].k==='drums'){clean(a,p,nb);a=nb;z=0}for(let i=i0;i<i1;i++){const v=a[z+i]*hw[i]/32768;ft[i]=v;fr[i]-=v}}}
     for(let c=0;c<o.length;c++)for(let i=0;i<HP;i++)o[c][h*HP+i]=f[c][i]+(h?tail[c][HP+i]:0);
     tail=f;natural=p+HP;pos+=HP*speed();
   }
@@ -323,18 +329,19 @@ function start(){unmute(true);audio();gains();reset(pos);on=true;when=ctx.curren
   try{navigator.wakeLock?.request('screen').then(l=>{lock=l;if(!on)l.release()}).catch(()=>{})}catch{}}
 function stop(){if(!on)return;const p=here();on=false;clearInterval(tm);flush();reset(p);ui();draw();unmute(false);try{lock?.release()}catch{}}
 function seek(p){if(!S)return;const w=on;if(w)flush();reset(p);if(w){when=ctx.currentTime+.05;pump()}draw()}
+const curve=v=>v<=100?(v/100)**2.5:v/100; // 耳の感じ方に合わせ、下げるほどしっかり小さく
 const heard=i=>S.solo!=null?S.solo===i:S.st[i].on;
-function gains(){if(ctx&&S)S.st.forEach((t,i)=>t.g.gain.setTargetAtTime(heard(i)?t.vol/100:0,ctx.currentTime,.02))}
+function gains(){if(ctx&&S)S.st.forEach((t,i)=>t.g.gain.setTargetAtTime(heard(i)?curve(t.vol):0,ctx.currentTime,.02))}
 const fill=e=>e.style.setProperty('--p',(e.value-e.min)/(e.max-e.min)*100+'%');
 function ui(){
-  $('pp').textContent=on?'止める':'再生';
-  $('t1').textContent='テンポ '+$('sp').value+'%・くり返し'+(loop?'中':'');
-  $('osp').textContent=$('sp').value+'%';fill($('sp'));
+  $('pp').textContent=on?'STOP':'PLAY';
+  $('t1').textContent='TEMPO '+$('sp').value+'%'+(loop?' / LOOP ON':' / LOOP');
+  $('osp').textContent=$('sp').value+'%';fill($('sp'));$('onz').textContent=nz?nz+'%':'OFF';fill($('nz'));
   if(S){S.st.forEach((t,i)=>{const e=$('g'+i),h=heard(i);$('og'+i).textContent=t.vol+'%';fill(e);e.parentNode.classList.toggle('off',!h);$('n'+i).setAttribute('aria-pressed',S.solo==null&&!t.on);$('o'+i).setAttribute('aria-pressed',S.solo===i)});
     const d=S.st.findIndex(t=>t.k==='drums'),z=S.solo,rest=S.st.every((t,i)=>i===d||t.on);[z==null&&rest&&!S.st[d].on,z===d,z==null&&rest&&S.st[d].on].forEach((v,i)=>$('p'+i).setAttribute('aria-pressed',v))}
-  $('sa').textContent='ここから'+(A!=null?' '+mmss1(A/SR):'');$('sb').textContent='ここまで'+(B!=null?' '+mmss1(B/SR):'');
+  $('sa').textContent='FROM'+(A!=null?' '+mmss1(A/SR):'');$('sb').textContent='TO'+(B!=null?' '+mmss1(B/SR):'');
   $('lp').disabled=A==null||B==null;$('am').disabled=$('ap').disabled=A==null;$('bm').disabled=$('bp').disabled=B==null;$('cl').disabled=A==null&&B==null;
-  $('lp').setAttribute('aria-pressed',loop);$('lp').textContent='くり返し '+(loop?'オン':'オフ');
+  $('lp').setAttribute('aria-pressed',loop);$('lp').textContent='LOOP '+(loop?'ON':'OFF');
 }
 /* 波形 */
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -357,20 +364,28 @@ function draw(){
 }
 function tick(){draw();if(on)requestAnimationFrame(tick)}
 new ResizeObserver(()=>draw()).observe($('big'));
+/* ノイズ取り：打った瞬間と余韻は残し、その合間の小さな音だけを下げる。低い側と高い側で別々に効かせる */
+let nz=50;try{const v=localStorage.getItem('noise');if(v!=null&&v!==''&&+v>=0&&+v<=100)nz=+v}catch{}
+function denoise(){if(!S||!S.el)return;const q=nz/100;if(!q){S.gl=S.gh=null;return}
+  const f=(e,t,p)=>{const n=e.length,o=new Float32Array(n);for(let i=0;i<n;i++){let k=1e-5;for(let j=Math.max(0,i-32),z=Math.min(n,i+33);j<z;j++)if(e[j]>k)k=e[j];const v=Math.max(e[i],e[i+1]||0,(e[i-1]||0)*.8);o[i]=Math.min(1,v/k/t)**p}return o};
+  S.gl=f(S.el,.3*q,1+1.2*q);S.gh=f(S.eh,.45*q,1+1.5*q)}
+const KH=1-Math.exp(-2*Math.PI*4000/SR);
+function clean(a,p,out){ // out[i]=ノイズを取ったドラム（p から out.length 個）
+  const n=S.n,{gl,gh}=S;let h=0;for(let i=-96;i<out.length;i++){const k=p+i,x=k>=0&&k<n?a[k]:0;h+=KH*(x-h);if(i<0)continue;const u=k/441-.5,j=Math.floor(u),r=u-j,g=(z)=>{const m=z.length-1,c=z[j<0?0:j>m?m:j],d=z[j+1<0?0:j+1>m?m:j+1];return c+(d-c)*r};out[i]=h*g(gl)+(x-h)*g(gh)}}
 /* メトロノーム */
 let boxes=[1,1,1,1],son=false,bpm=120,mv=100;try{const o=JSON.parse(localStorage.getItem('metro')||'{}');if(Array.isArray(o.boxes)&&o.boxes.length===4)boxes=o.boxes.map(x=>x?1:0);if(o.bpm>=30&&o.bpm<=260)bpm=o.bpm;if(o.mv>=0&&o.mv<=150)mv=o.mv}catch{}
 const remember=()=>{try{localStorage.setItem('metro',JSON.stringify({boxes,bpm,mv}))}catch{}};
 let tick0,tick1,cg;
 function click(t,accent,g=cg,set=live){ // 木の箱が鳴るような短いカチッ
   if(!cg){cg=ctx.createGain();cg.connect(bus);g=cg;const mk=(f,v)=>{const n=Math.floor(SR*.06),b=ctx.createBuffer(1,n,SR),d=b.getChannelData(0);let z=0;for(let i=0;i<n;i++){const e=Math.exp(-i/SR/.007),w=(Math.random()*2-1);z=w-z*.5;d[i]=v*Math.min(1,i/20)*(Math.sin(2*Math.PI*f*i/SR)*e*.6+Math.sin(2*Math.PI*f*1.51*i/SR)*Math.exp(-i/SR/.012)*.3+z*Math.exp(-i/SR/.0015)*.3)}return b};tick0=mk(1750,.75);tick1=mk(2450,1)}
-  cg.gain.value=mv/100;const s=ctx.createBufferSource();s.buffer=accent?tick1:tick0;s.connect(cg);s.start(Math.max(t,ctx.currentTime));set.add(s);s.onended=()=>set.delete(s);
+  cg.gain.value=curve(mv);const s=ctx.createBufferSource();s.buffer=accent?tick1:tick0;s.connect(cg);s.start(Math.max(t,ctx.currentTime));set.add(s);s.onended=()=>set.delete(s);
 }
 /* 単体で使う */
 let mon=false,mnext=0,mi=0,mq=[],mtm,mset=new Set();
 function mpump(){if(!mon)return;if(mnext<ctx.currentTime-.2)mnext=ctx.currentTime+.05;
   while(mnext<ctx.currentTime+.15){if(boxes[mi%4])click(mnext,mi%4===0,cg,mset);mq.push([mnext,mi]);mnext+=60/bpm;mi++}while(mq.length>8)mq.shift()}
 function mgo(v){if(v===mon)return;mon=v;if(v){unmute(true);audio();label('メトロノーム');mi=0;mq=[];mnext=ctx.currentTime+.12;mpump();mtm=setInterval(mpump,25);try{navigator.wakeLock?.request('screen').then(l=>{lock=l;if(!mon)l.release()}).catch(()=>{})}catch{}requestAnimationFrame(mdraw)}
-  else{clearInterval(mtm);for(const s of mset)try{s.stop()}catch{}mset.clear();if(!work)unmute(false);try{lock?.release()}catch{}mdraw()}$('mg').textContent=v?'ストップ':'スタート'}
+  else{clearInterval(mtm);for(const s of mset)try{s.stop()}catch{}mset.clear();if(!work)unmute(false);try{lock?.release()}catch{}mdraw()}$('mg').textContent=v?'STOP':'START'}
 function mdraw(){if($('v4').hidden)return;let ph=null;if(mon){const t=ctx.currentTime-(ctx.outputLatency||0);let a=mq[0],b=null;for(const m of mq){if(m[0]<=t)a=m;else{b=m;break}}if(a&&a[0]<=t)ph=a[1]+Math.min(1,(t-a[0])/((b?b[0]:a[0]+60/bpm)-a[0]))}
   pendulum($('pen'),ph,bpm);light('bxA',ph==null?-1:Math.floor(ph)%4,ph);if(mon)requestAnimationFrame(mdraw)}
 const setB=v=>{bpm=Math.max(30,Math.min(260,Math.round(v)));$('mb').textContent=bpm;$('mr').value=bpm;fill($('mr'));remember();if(!mon)mdraw()};
@@ -392,12 +407,13 @@ function pendulum(c,ph,b){const[g,w,h]=cv(c),k=Math.min(h/300,w/250),cx=w/2,by=h
 function light(id,n,ph){const on=ph!=null&&ph%1<.45;[...$(id).children].forEach((e,i)=>e.classList.toggle('hit',on&&i===n))}
 /* 曲の拍を、ドラムの音から探す */
 function track(dL,dR,sv){const K=441,n=Math.floor(S.n/K),en=new Float32Array(n),lo=new Float32Array(n);let l=0,l2=0,p1=0,h=0,pl=0,pm=0,ph=0;
-  const kl=1-Math.exp(-2*Math.PI*130/SR),kh=1-Math.exp(-2*Math.PI*4000/SR),{L,R}=S;
-  for(let i=0;i<n;i++){let a=0,b=0,c=0,m=0;for(let j=i*K,e=j+K;j<e;j++){const x=(dL[j]+dR[j])/65536;l+=kl*(x-l);l2+=kl*(l-l2);h+=kh*(x-h);const hi=x-h,mi=h-l2;a+=l2*l2;b+=mi*mi;c+=hi*hi}
+  const kl=1-Math.exp(-2*Math.PI*130/SR),kh=1-Math.exp(-2*Math.PI*4000/SR);S.el=new Float32Array(n);S.eh=new Float32Array(n);
+  for(let i=0;i<n;i++){let a=0,b=0,c=0,m=0,el=0,eh=0;for(let j=i*K,e=j+K;j<e;j++){const x=(dL[j]+dR[j])/65536;l+=kl*(x-l);l2+=kl*(l-l2);h+=kh*(x-h);const hi=x-h,mi=h-l2;a+=l2*l2;b+=mi*mi;c+=hi*hi;eh+=hi*hi;el+=h*h}
+    S.el[i]=Math.sqrt(el/K);S.eh[i]=Math.sqrt(eh/K);
     a=Math.log1p(3e3*a/K);b=Math.log1p(3e3*b/K);c=Math.log1p(2e4*c/K);lo[i]=Math.max(0,a-pl);en[i]=lo[i]+Math.max(0,b-pm)+Math.max(0,c-ph);pl=a;pm=b;ph=c}
   let mu=0;for(const v of en)mu+=v;mu/=n;let sd=0;for(const v of en)sd+=(v-mu)**2;sd=Math.sqrt(sd/n)||1;
   const E=new Float32Array(n);for(let i=0;i<n;i++){let v=0;for(let d=-2;d<=2;d++)v+=(en[i+d]||0)*[.4,.8,1,.8,.4][d+2];E[i]=v/sd}
-  S.on={E,lo,n};let per=sv&&sv.per;
+  S.on={E,lo,n};denoise();let per=sv&&sv.per;
   if(!per){let bs=-1;const c=E.map(v=>v-3.4*mu/sd),ac=t=>{let x=0;for(let i=0;i+t<n;i++)x+=c[i]*c[i+t];return x/(n-t)},m=Math.min(400,Math.floor(n/3)),ax=[];for(let t=0;t<=m;t++)ax[t]=t<20?0:ac(t);
     for(let t=27;t<=130;t++){const v=((ax[t]||0)+.5*(ax[2*t]||0)+.35*(ax[4*t>m?m:4*t]||0))*Math.exp(-.5*(Math.log2(t/50)/.75)**2);if(v>bs){bs=v;per=t}}
     per=per||50}
@@ -416,19 +432,20 @@ const idx=p=>{const a=S.bt.at;let l=0,r=a.length;while(l<r){const m=l+r>>1;a[m]<
 function clicksAt(p,t){if(!son||!S.bt)return;const v=speed(),e=p+HP*v,a=S.bt.at;for(let i=idx(p-1e-6)+1;i<a.length&&a[i]<e;i++){if(a[i]<p)continue;const k=((i-S.bt.one)%4+4)%4;if(boxes[k])click(t+(a[i]-p)/v/SR,k===0)}}
 const sbpm=()=>{const a=S.bt.at;if(a.length<5)return 0;const i=Math.max(2,Math.min(a.length-3,idx(here()))),d=[];for(let j=Math.max(1,i-6);j<Math.min(a.length,i+7);j++)d.push(a[j]-a[j-1]);d.sort((x,y)=>x-y);return 60*SR/d[d.length>>1]*speed()};
 function songPen(p){const a=S.bt?S.bt.at:[];let ph=null;if(on&&a.length>1){const i=idx(p);if(i>=0){const n=a[i+1]??a[i]+S.bt.per*441;ph=((i-S.bt.one)%4+4)%4+Math.min(.999,(p-a[i])/(n-a[i]))}}
-  const b=sbpm()||100;pendulum($('pen2'),ph,Math.max(30,Math.min(260,b)));light('bxB',ph==null?-1:Math.floor(ph),ph);const t='だいたい '+Math.round(b)+' BPM';if($('sb1').textContent!==t)$('sb1').textContent=t}
-function mui(){for(const id of['bxA','bxB'])[...$(id).children].forEach((e,i)=>e.setAttribute('aria-pressed',!!boxes[i]));$('mon').setAttribute('aria-pressed',son);$('mon').textContent=son?'音 ON':'音 OFF';$('omv').textContent=mv+'%';$('mv').value=mv;fill($('mv'))}
+  const b=sbpm()||100;pendulum($('pen2'),ph,Math.max(30,Math.min(260,b)));light('bxB',ph==null?-1:Math.floor(ph),ph);const t=Math.round(b)+' BPM';if($('sb1').textContent!==t)$('sb1').textContent=t}
+function mui(){for(const id of['bxA','bxB'])[...$(id).children].forEach((e,i)=>e.setAttribute('aria-pressed',!!boxes[i]));$('mon').setAttribute('aria-pressed',son);$('mon').textContent=son?'CLICK ON':'CLICK OFF';$('omv').textContent=mv+'%';$('mv').value=mv;fill($('mv'))}
 const redo=()=>{keep();if(on)seek(here());else draw()};
 for(const id of['bxA','bxB'])for(let i=0;i<4;i++){const b=document.createElement('button');b.textContent=i+1;b.setAttribute('aria-label',(i+1)+'拍目の音');b.onclick=()=>{boxes[i]^=1;remember();mui()};$(id).append(b)}
-$('mv').oninput=e=>{mv=+e.target.value;if(cg)cg.gain.value=mv/100;remember();mui()};
+$('mv').oninput=e=>{mv=+e.target.value;if(cg)cg.gain.value=curve(mv);remember();mui()};
 $('mon').onclick=()=>{son=!son;mui();redo()};
 $('one').onclick=()=>{const p=here(),a=S.bt.at;let i=Math.max(0,idx(p));if(a[i+1]&&a[i+1]-p<p-a[i])i++;S.bt.one=i%4;redo()};
 const scale=f=>{const p=here(),i=Math.max(0,idx(p)),per=S.bt.per*f;if(per<18||per>260)return;const o=S.bt.at[S.bt.one]!=null?S.bt.at[i-((i-S.bt.one)%4+4)%4]:null;beats(per,o??S.bt.at[i]);if(o!=null)S.bt.one=(idx(o+300)%4+4)%4;redo()};
 $('hlf').onclick=()=>scale(2);$('dbl').onclick=()=>scale(.5);
 let tp=[];const tapped=(x,gap)=>{if(tp.length&&(x-tp[tp.length-1]>gap||x<tp[tp.length-1]))tp=[];tp.push(x);if(tp.length>9)tp.shift();return tp.length>=4?(tp[tp.length-1]-tp[0])/(tp.length-1):0};
-$('stap').onclick=()=>{if(!on){toast('曲を再生しながら、拍に合わせて4回以上押してください。');return}const v=tapped(here(),SR*2.5);$('stap').textContent=tp.length<4?'あと'+(4-tp.length)+'回':'TAP合わせ';if(v){const a=tp[tp.length-1],per=Math.max(18,Math.min(260,v/441)),E=S.on.E;let b=Math.round(a/441),w=Math.round(per*.18),m=b;for(let d=-w;d<=w;d++)if((E[b+d]||0)*(1-Math.abs(d)/w/2)>(E[m]||0)*(1-Math.abs(m-b)/w/2))m=b+d;const one=tp[0];beats(per,m*441+220);const j=idx(one+per*441/2);S.bt.one=((j%4)+4)%4;keep();toast('TAPに合わせました（最初に押した所が1拍目）')}};
+$('stap').onclick=()=>{if(!on){toast('曲を再生しながら、拍に合わせて4回以上押してください。');return}const v=tapped(here(),SR*2.5);$('stap').textContent=tp.length<4?'あと'+(4-tp.length)+'回':'TAP SYNC';if(v){const a=tp[tp.length-1],per=Math.max(18,Math.min(260,v/441)),E=S.on.E;let b=Math.round(a/441),w=Math.round(per*.18),m=b;for(let d=-w;d<=w;d++)if((E[b+d]||0)*(1-Math.abs(d)/w/2)>(E[m]||0)*(1-Math.abs(m-b)/w/2))m=b+d;const one=tp[0];beats(per,m*441+220);const j=idx(one+per*441/2);S.bt.one=((j%4)+4)%4;keep();toast('TAPに合わせました（最初に押した所が1拍目）')}};
 $('mt').onpointerdown=()=>{audio();const v=tapped(performance.now(),2500);if(v)setB(60000/v)};
 $('mg').onclick=()=>mgo(!mon);$('m-').onclick=()=>setB(bpm-1);$('m+').onclick=()=>setB(bpm+1);$('mr').oninput=e=>setB(+e.target.value);
+const cui=()=>{$('call').setAttribute('aria-pressed',call);$('call').textContent='通話しながら使う '+(call?'ON':'OFF');$('calln').hidden=!call};$('call').onclick=()=>{call=!call;try{localStorage.setItem('call',call?'1':'0')}catch{}hush.pause();sess();cui()};cui();
 $('gom').onclick=()=>{tp=[];show(4);setB(bpm);mui();mdraw()};$('mx').onclick=()=>{mgo(false);show(0)};
 new ResizeObserver(()=>mdraw()).observe($('pen'));new ResizeObserver(()=>draw()).observe($('pen2'));
 /* 操作 */
@@ -440,15 +457,24 @@ $('pp').onclick=()=>on?stop():start();$('top').onclick=()=>seek(loop&&A!=null?A:
 let cur=0;const tab=n=>{cur=n;[0,1,2].forEach(i=>{$('q'+i).hidden=i!==n;$('t'+i).setAttribute('aria-selected',i===n)});$('pen2').hidden=n!==2;$('big').hidden=n===2;draw()};$('t2').onclick=()=>tab(2);$('t0').onclick=()=>tab(0);$('t1').onclick=()=>tab(1);tab(0);
 const preset=n=>{const d=S.st.findIndex(t=>t.k==='drums');if(n===1)S.solo=d;else{S.solo=null;S.st.forEach((t,i)=>t.on=i!==d||n===2)}gains();ui()};
 [0,1,2].forEach(n=>$('p'+n).onclick=()=>preset(n));$('sp').oninput=()=>{ui();keep()};
-$('all').onclick=e=>{const r=$('all').getBoundingClientRect();seek((e.clientX-r.left)/r.width*S.n)};
+$('nz').value=nz;$('nz').oninput=e=>{nz=+e.target.value;try{localStorage.setItem('noise',nz)}catch{}denoise();ui()};
+/* 指でなぞって移動：下の全体図は大きく、上の波形は細かく（画面の幅で5秒ぶん） */
+let was=false,drag=0;
+function scrub(id,to){const c=$(id);let x0=0,p0=0;
+  c.onpointerdown=e=>{if(!S||drag)return;drag=1;try{c.setPointerCapture(e.pointerId)}catch{}x0=e.clientX;p0=here();was=on;c.dataset.m='';if(id==='all'){halt();reset(to(e,c,p0,x0));draw()}};
+  c.onpointermove=e=>{if(!drag||!S||!c.hasPointerCapture(e.pointerId))return;if(!c.dataset.m&&Math.abs(e.clientX-x0)<4)return;if(!c.dataset.m){c.dataset.m=1;halt()}reset(to(e,c,p0,x0));draw()};
+  const end=()=>{if(!drag)return;drag=0;if(was&&!on)start();was=false;draw()};c.onpointerup=end;c.onpointercancel=end}
+const halt=()=>{if(on)stop()};
+scrub('all',(e,c)=>{const r=c.getBoundingClientRect();return(e.clientX-r.left)/r.width*S.n});
+scrub('big',(e,c,p0,x0)=>p0-(e.clientX-x0)/c.clientWidth*5*SR);
 const setAB=(a,b)=>{const g=SR*.3;if(a!=null)a=Math.max(0,a);if(b!=null)b=Math.min(S.n,b);if(a!=null&&b!=null&&b-a<g)return false;A=a;B=b;ui();draw();keep();return true};
 $('sa').onclick=()=>{const p=here();if(!setAB(p,B))setAB(p,null);if(B==null)loop=false;ui()};
 $('sb').onclick=()=>{const p=here();if(setAB(A??0,p)){loop=true;seek(A);ui()}};
 $('am').onclick=()=>setAB(A-SR*.1,B);$('ap').onclick=()=>setAB(A+SR*.1,B);$('bm').onclick=()=>setAB(A,B-SR*.1);$('bp').onclick=()=>setAB(A,B+SR*.1);
 $('lp').onclick=()=>{loop=!loop;if(loop)seek(A);ui();keep()};$('cl').onclick=()=>{A=B=null;loop=false;ui();draw();keep()};
-document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(on){audio();pump()}if(mon){audio();mpump()}if(work){awake();if(hush.paused)hush.play().catch(()=>{})}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(on){audio();pump()}if(mon){audio();mpump()}if(work){awake();if(!call&&hush.paused)hush.play().catch(()=>{})}});
 mui();
-window.__t={hush,sbpm,clicksAt,get mq(){return mq},get work(){return work},get S(){return S},here,seek,get on(){return on},chunk};
+window.__t={hush,gainOf:i=>S.st[i].g.gain.value,sbpm,clicksAt,get mq(){return mq},get work(){return work},get S(){return S},here,seek,get on(){return on},chunk};
 ui();
 }
 </script>
