@@ -63,6 +63,8 @@ section{border-top:1.5px solid var(--line);padding-top:14px}h2{font-size:17px;fo
 .selb{position:relative;border:1.5px solid var(--line);border-radius:10px;display:grid;place-items:center;font-weight:700}.selb select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px}.selb:focus-within{outline:3px solid #fff;outline-offset:2px}
 .gp [aria-pressed=true]{background:var(--back);border-color:var(--back);color:#06272b}#vid{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;border-radius:12px 12px 0 0}#vid.me{transform:scaleX(-1)}
 #rt{position:absolute;top:6px;left:50%;transform:translateX(-50%);background:#c8201a;color:#fff;font-weight:700;font-size:15px;padding:0 10px;border-radius:6px}
+#strip{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--ink);color:var(--deep);font-weight:700;font-size:13px;line-height:1.3;padding:5px max(12px,env(safe-area-inset-left,0px)) calc(5px + env(safe-area-inset-bottom,0px));text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#strip i{position:absolute;left:0;top:0;height:3px;width:0;background:var(--drum)}
+body.bg.playing main{padding-bottom:34px}body.bg main{padding-bottom:60px}
 /* 再生画面：スクロールなしで1画面に収める */
 html:has(.playing){height:100%}body.playing{height:100%;min-height:440px}.playing header{display:none}
 .playing main{height:100%;padding-block:8px}
@@ -81,6 +83,7 @@ html:has(.playing){height:100%}body.playing{height:100%;min-height:440px}.playin
 </style>
 </head><body>
 <header><h1>Woodshed</h1></header>
+<div id="strip" role="status" hidden><span id="stt"></span><i id="stp"></i></div>
 <main>
 <div id="v0" class="stack">
   <p>曲を選ぶと、この端末の中で音を楽器ごとに分けて、保存します。曲は外に送られません。</p>
@@ -105,7 +108,7 @@ html:has(.playing){height:100%}body.playing{height:100%;min-height:440px}.playin
 </div>
 <div id="v2" class="stack" hidden aria-live="polite">
   <p class="name" id="stage">準備中</p><div class="bar"><i id="pg"></i></div>
-  <p class="soft" id="eta"></p><p class="soft">終わるまで、別のアプリに移っても続くようにしています。止まっていたら、この画面に戻ると続きから進みます。アプリを完全に閉じると、最初からやり直しです。</p>
+  <p class="soft" id="eta"></p><button id="bgb">裏で進めて、ほかの曲を練習する</button><p class="soft">終わるまで、別のアプリに移っても続くようにしています。止まっていたら、この画面に戻ると続きから進みます。アプリを完全に閉じると、最初からやり直しです。</p>
 </div>
 <div id="v4" class="mt" hidden>
   <div class="hd"><p class="name">METRONOME</p><button id="mx">BACK</button></div>
@@ -185,16 +188,16 @@ function db(store,how,fn){
 }
 let toastT;const toast=t=>{$('toast').textContent=t;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').hidden=true,5000)};
 const wipe=async(id,c)=>{await db('songs','readwrite',o=>o.delete(id));for(let i=0;i<c;i++)await db('data','readwrite',o=>o.delete(id+'/'+i))};
-async function save(mode,arr){
-  const s=S,id='s'+Date.now(),old=[];let i=0;
+async function save(mode,arr,name,n,s){
+  const id='s'+Date.now(),old=[];let i=0;
   try{
     navigator.storage?.persist?.().catch(()=>{});
-    for(const x of await db('songs','readonly',o=>o.getAll()))if(x.name===title&&x.mode===mode&&x.n===s.n)old.push(x);
+    for(const x of await db('songs','readonly',o=>o.getAll()))if(x.name===name&&x.mode===mode&&x.n===n)old.push(x);
     for(;i<arr.length;i++)await db('data','readwrite',o=>o.put(arr[i].buffer,id+'/'+i));
-    await db('songs','readwrite',o=>o.put({id,name:title,mode,n:s.n,c:arr.length,at:Date.now(),set:{}}));
-    s.id=id;if(S===s)keep();for(const x of old)await wipe(x.id,x.c);
-    toast('この曲を保存しました。次からは最初の画面ですぐ開けます。');
-  }catch(e){for(let k=0;k<=i;k++)db('data','readwrite',o=>o.delete(id+'/'+k)).catch(()=>{});toast('この端末には保存できませんでした。今は練習できます。')}
+    await db('songs','readwrite',o=>o.put({id,name,mode,n,c:arr.length,at:Date.now(),set:{}}));
+    if(s){s.id=id;if(S===s)keep()}for(const x of old)await wipe(x.id,x.c);
+    if(s&&S===s)toast((s.msg?s.msg+'。':'')+'保存したので、次からはすぐ開けます。');return true;
+  }catch(e){for(let k=0;k<=i;k++)db('data','readwrite',o=>o.delete(id+'/'+k)).catch(()=>{});if(s)toast('この端末には保存できませんでした。今は練習できます。')}
 }
 let kt;function keep(){clearTimeout(kt);const s=S;if(!s||!s.id)return;const set={A,B,loop,sp:$('sp').value,on:son,key,sec:s.sec,bt:s.bt&&{per:s.bt.per,anchor:s.bt.anchor,one:s.bt.one}};kt=setTimeout(()=>db('songs','readonly',o=>o.get(s.id)).then(x=>x&&db('songs','readwrite',o=>o.put({...x,set}))).catch(()=>{}),400)}
 async function library(){
@@ -207,12 +210,13 @@ async function library(){
     d.onclick=()=>{if(d.dataset.y){wipe(x.id,x.c).catch(()=>{}).then(library)}else{d.dataset.y=1;d.textContent='本当に？';setTimeout(()=>{delete d.dataset.y;d.textContent='DELETE'},4000)}};
   }
 }
+let opening=false;
 async function recall(x){
-  if(busy)return;busy=true;audio();fail('');show(2);$('eta').textContent='';stage('保存した曲を開いています',0);
-  try{const a=[];for(let i=0;i<x.c;i++){const b=await db('data','readonly',o=>o.get(x.id+'/'+i));if(!b)throw 0;a.push(new Int16Array(b));stage('保存した曲を開いています',(i+1)/x.c)}
+  if(opening||(busy&&!bgd))return;opening=true;demo=false;const st2=(t,p)=>{$('stage').textContent=t;$('pg').style.width=p*100+'%'};audio();fail('');show(2);$('bgb').hidden=true;$('eta').textContent='';st2('保存した曲を開いています',0);
+  try{const a=[];for(let i=0;i<x.c;i++){const b=await db('data','readonly',o=>o.get(x.id+'/'+i));if(!b)throw 0;a.push(new Int16Array(b));st2('保存した曲を開いています',(i+1)/x.c)}
     title=x.name;load(a[0],a[1],x.mode,a.slice(2),{saved:true,set:x.set});S.id=x.id;
   }catch{fail('保存した曲を開けませんでした。もう一度ファイルから入れてください。');show(0)}
-  busy=false;
+  opening=false;
 }
 let cur=0;
 /* 読み込み */
@@ -222,30 +226,33 @@ async function open(buf,name,d){
 /* 別のアプリに移っても作業が続くように、終わるまで無音の曲を流し、画面も自動で消えないようにする */
 let work=false,wlock;
 function awake(){try{navigator.wakeLock?.request('screen').then(l=>{wlock=l;if(!work)l.release()}).catch(()=>{})}catch{}}
-function hold(v){work=v;if(v){unmute(true);awake();label('曲を分けています')}else{if(!on)unmute(false);try{wlock?.release()}catch{}}}
+function hold(v){work=v;if(v){unmute(true);awake();label('曲を分けています')}else{if(!on&&!mon)unmute(false);try{wlock?.release()}catch{}}}
 const label=t=>{if(!call)try{navigator.mediaSession.metadata=new MediaMetadata({title:t,artist:'Woodshed'})}catch{}};
 const seen=()=>document.hidden?new Promise(ok=>{const f=()=>{if(!document.hidden){document.removeEventListener('visibilitychange',f);ok()}};document.addEventListener('visibilitychange',f)}):Promise.resolve();
+const toast2=()=>fail('いま別の曲を分けています。終わってから、もう一度押してください。');
+let runs=0,bgd=false,bgt='';
+function strip_(t,p){$('stt').textContent=t;$('stp').style.width=p*100+'%';$('strip').hidden=!t;document.body.classList.toggle('bg',!!t);if(S&&!$('v3').hidden)draw()}
+
 async function run(sec){
-  if(busy)return;busy=true;const mode=$('m5').checked?'five':'two';if(mode==='five')sec=Math.min(sec,480);audio();fail('');show(2);stage('曲を読み込んでいます',0);$('eta').textContent='';hold(true);
+  if(busy){toast2();return}busy=true;const mine=++runs,name=title,trial=demo;bgd=false;bgt=name;$('bgb').hidden=trial;const mode=$('m5').checked?'five':'two';if(mode==='five')sec=Math.min(sec,480);audio();fail('');show(2);stage('曲を読み込んでいます',0);$('eta').textContent='';hold(true);
   try{
     let ab;try{ab=await new Promise((ok,no)=>{const p=ctx.decodeAudioData(raw.slice(0),ok,no);p&&p.catch&&p.catch(no)})}
     catch{throw new Error('この曲は読めませんでした。保護された配信曲か、対応していない形式です。MP3、M4A、WAVのファイルで試してください。')}
     const n=Math.min(ab.length,sec*SR),i16=c=>{const a=ab.getChannelData(Math.min(c,ab.numberOfChannels-1)),o=new Int16Array(n);for(let i=0;i<n;i++)o[i]=Math.max(-1,Math.min(1,a[i]))*32767;return o};
     const L=i16(0),R=i16(1);ab=null;
     const cutAt=n===sec*SR&&sec>30,t0=performance.now(),d=await separate(mode,L,R);
-    load(L,R,mode,d.out,{sec:(performance.now()-t0)/1000,main:d.main,cut:cutAt});
-    if(!demo)await save(mode,[L,R,...d.out]);
-  }catch(e){fail(e.message||String(e));show(raw?1:0)}
-  hold(false);
-  busy=false;
+    const sec1=(performance.now()-t0)/1000,msg=mmss(L.length/SR)+'の曲を'+Math.round(sec1)+'秒で分けました'+(d.crew>1?'（'+d.crew+'人で手分け）':'');
+    if(bgd){stage('保存しています',1);const ok=await save(mode,[L,R,...d.out],name,L.length);bgd=false;strip_(ok?'「'+name+'」ができました。MY SONGS から開けます。':'「'+name+'」は保存できませんでした。端末の空き容量を確認してください。',1);if(mine===runs)library();setTimeout(()=>{if(!busy)strip_('',0)},8000)}
+    else{load(L,R,mode,d.out,{sec:sec1,main:d.main,crew:d.crew,cut:cutAt});S.msg=msg;if(trial)toast(msg);busy=false;if(!trial)await save(mode,[L,R,...d.out],name,L.length,S)} // 保存中でも次の曲を開ける
+  }catch(e){const t=e.message||String(e);if(bgd){bgd=false;strip_('',0);if($('v3').hidden)fail(t);else toast(t)}else{fail(t);show(raw?1:0)}}
+  if(mine===runs){hold(false);busy=false}
 }
-const stage=(t,p)=>{$('stage').textContent=t;$('pg').style.width=(p*100).toFixed(1)+'%'};
+const stage=(t,p)=>{if(bgd){strip_('「'+bgt+'」'+t,p);return}$('stage').textContent=t;$('pg').style.width=(p*100).toFixed(1)+'%'};
 function prog(k,v,s){
   if(k==='load')stage('部品を読み込んでいます',v);
   else if(k==='init')stage('抜き出しの準備中',1);
-  else if(k==='run'){stage('音を分けています '+Math.round(v*100)+'%',v);const r=s/v-s;$('eta').textContent=v<1?'あと約'+Math.max(1,Math.round(r))+'秒':''}
+  else if(k==='run'){stage('音を分けています '+Math.round(v*100)+'%',v);const r=s/v-s;$('eta').textContent=v<1?'あと約'+Math.max(1,Math.round(r))+'秒':'';if(bgd)strip_('「'+bgt+'」を裏で分けています '+Math.round(v*100)+'%'+(v<1?'（あと約'+Math.max(1,Math.round(r))+'秒）':''),v)}
 }
-let wk;
 async function get(url,total,cb){
   const c=await db('parts','readonly',o=>o.get(url)).catch(()=>null);if(c&&c.byteLength){cb(total);return c}
   const b=await down(url,total,cb);db('parts','readwrite',o=>o.put(b.slice(0),url)).catch(()=>{});return b;
@@ -263,25 +270,34 @@ async function fetchPiece(url,total,cb){
   const rd=r.body.getReader(),o=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;o.push(value);n+=value.length;cb(Math.min(n,total))}
   return new Blob(o).arrayBuffer();
 }
-let have='';
 const FILES={two:['drums.onnx'],five:['s5_vocals.onnx','drums.onnx','s5_bass.onnx','s5_piano.onnx','s5_other.onnx']};
 async function files(mode){const l=[['ort-simd.wasm',10551547],...FILES[mode].map(f=>[f,19656060])],sum=l.reduce((a,b)=>a+b[1],0),got=l.map(()=>0),o=[];
   for(let i=0;i<l.length;i++)o.push(await get(l[i][0],l[i][1],n=>{got[i]=n;prog('load',got.reduce((a,b)=>a+b)/sum)}));
   return{wasm:o[0],models:o.slice(1)}}
-function worker(){return wk??=new Promise(ok=>{let w;const no=()=>{clearTimeout(t);ok(null)},t=setTimeout(no,8000);
-  try{w=new Worker(new URL('worker.js',document.baseURI),{type:'module'});w.onerror=no;w.onmessage=e=>{if(e.data.k==='ready'){clearTimeout(t);ok(w)}}}catch{no()}})}
+function worker(){return new Promise(ok=>{let w;const no=()=>{clearTimeout(t);try{w&&w.terminate()}catch{}ok(null)},t=setTimeout(no,8000);
+  try{w=new Worker(new URL('worker.js',document.baseURI),{type:'module'});w.onerror=no;w.onmessage=e=>{if(e.data.k==='ready'){clearTimeout(t);w.onerror=null;ok(w)}}}catch{no()}})}
+/* 手分けして計算する。crew：計算係の人数 */
+async function team(mode,L,R,crew){
+  const f=await files(mode),n=f.models.length,all=[];let used=0;
+  try{
+    for(let i=0;i<crew+1;i++){const w=await worker();if(!w)throw new Error('係を増やせません');all.push(w)}
+    const[main,...nets]=all,ports=[],who=Array.from({length:n},()=>[]);
+    prog('init',0);let up=0;
+    const jobs=nets.map((_,i)=>n===1?[0]:f.models.map((_,j)=>j).filter(j=>j%nets.length===i));
+    return await new Promise((ok,no)=>{
+      const bad=e=>{no(new Error(e.message||'停止'))};
+      main.onerror=bad;main.onmessage=({data:m})=>m.k==='done'?ok(m.out):m.k==='error'?no(new Error(m.v)):prog(m.k,m.v,m.s);
+      nets.forEach((w,i)=>{const c=new MessageChannel();ports.push(c.port1);jobs[i].forEach(j=>who[j].push(i));w.onerror=bad;
+        w.onmessage=({data:m})=>{if(m.k==='error')no(new Error(m.v));if(m.k==='up'){prog('init',++up/nets.length);if(up===nets.length)main.postMessage({k:'main',mode,L,R,ports,who,ahead:n===1?nets.length+1:nets.length>1?2:1},ports)}};
+        const ms=jobs[i].map(j=>({j,buf:n===1?f.models[0].slice(0):f.models[j]}));w.postMessage({k:'net',wasm:f.wasm,models:ms,port:c.port2},[c.port2,...ms.map(x=>x.buf)])});
+    });
+  }finally{for(const w of all)w.terminate()} // 終わったら記憶をあける
+}
 async function separate(mode,L,R){
-  const w=await worker();let why='';
-  if(w)try{
-    const f=have===mode?null:await files(mode);have='';
-    const out=await new Promise((ok,no)=>{
-      w.onerror=e=>no(new Error(e.message||'停止'));
-      w.onmessage=({data:m})=>m.k==='done'?ok(m.out):m.k==='error'?no(new Error(m.v)):prog(m.k,m.v,m.s);
-      w.postMessage({mode,L,R,files:f},f?[f.wasm,...f.models]:[])});
-    have=mode;return{out};
-  }catch(e){why=e.message;w.terminate();wk=Promise.resolve(null)}
-  try{const c=await import(new URL('core.js',document.baseURI).href);return{out:await c.separate(mode,L,R,prog,await files(mode)),main:true}}
-  catch(e){throw new Error('うまく分けられませんでした。この文字を教えてください：'+(why?'［1］'+why+' ':'')+'［2］'+(e.message||e))}
+  const hc=navigator.hardwareConcurrency||2,crew=window.__crew||Math.max(1,Math.min(3,hc-1)),why=[];
+  for(const c of crew>1?[crew,1]:[1])try{return{out:await team(mode,L,R,c),crew:c}}catch(e){why.push(c+'人 '+e.message)}
+  try{const c=await import(new URL('core.js',document.baseURI).href),f=await files(mode),run=await c.makeRunner(f.wasm,f.models.map((buf,j)=>({j,buf})));return{out:await c.separate(mode,L,R,prog,run),main:true}}
+  catch(e){throw new Error('うまく分けられませんでした。この文字を教えてください：'+why.join(' / ')+' / 画面 '+(e.message||e))}
 }
 /* 再生：短い音のかたまりを少し先まで並べていく。テンポを変えても音程は変えない */
 const W=2048,HP=1024,CH=4,nb=new Float32Array(W),hw=new Float32Array(W).map((_,i)=>.5-.5*Math.cos(2*Math.PI*i/W));
@@ -365,7 +381,7 @@ function start(c){unmute(true);audio();gains();reset(pos);on=true;when=ctx.curre
   if(c===true&&ci&&S.bt){const v=speed(),b=sbpm()||100,per=60/b,a=S.bt.at,i=idx(pos-1),nx=a[i+1]!=null?(a[i+1]-pos)/v/SR:0,off=nx>0&&nx<per*1.05?nx:0,t0=ctx.currentTime+.12,k=nx>0&&nx<per*1.05?(((i+1-S.bt.one)%4+4)%4):0;for(let j=0;j<4;j++)click(t0+j*per,(j+k)%4===0);when=t0+4*per-off}
   q=[[when,pos]];pump();clearInterval(tm);tm=setInterval(pump,40);ui();requestAnimationFrame(tick);
   try{navigator.wakeLock?.request('screen').then(l=>{lock=l;if(!on)l.release()}).catch(()=>{})}catch{}}
-function stop(){if(!on)return;const p=here();on=false;clearInterval(tm);flush();recStop();reset(p);ui();draw();unmute(false);try{lock?.release()}catch{}}
+function stop(){if(!on)return;const p=here();on=false;clearInterval(tm);flush();recStop();reset(p);ui();draw();if(!work)unmute(false);try{lock?.release()}catch{}}
 function seek(p){if(!S)return;const w=on;if(w)flush();reset(p);if(w){when=ctx.currentTime+.05;pump()}draw()}
 const curve=v=>v<=100?(v/100)**2.5:v/100; // 耳の感じ方に合わせ、下げるほどしっかり小さく
 const heard=i=>S.solo!=null?S.solo===i:S.st[i].on;
@@ -545,6 +561,7 @@ $('keepv').onclick=async()=>{if(!rb)return;const d=new Date(),z=x=>String(x).pad
 ru();
 /* 操作 */
 $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f){try{await open(await f.arrayBuffer(),f.name.replace(/\.[^.]+$/,''))}catch{fail('ファイルを開けませんでした。もう一度選んでください。')}}};
+$('bgb').onclick=()=>{bgd=true;show(0);strip_('「'+bgt+'」を裏で分けています',0)};
 $('demo').onclick=async()=>{audio();try{const r=await fetch(new URL('demo.mp3',document.baseURI));if(!r.ok)throw 0;open(await r.arrayBuffer(),"お試し曲（Let's Go Fishin'）",true)}catch{fail('お試し曲を読み込めませんでした。')}};
 $('short').onclick=()=>run(30);$('full').onclick=()=>run(1200);
 const again=()=>{if(rb&&!confirmTab())return;if(mr)recStop();stop();if(rb)recDrop();camOff();S=null;fail('');show(0)};library();$('b1').onclick=$('b3').onclick=again;
