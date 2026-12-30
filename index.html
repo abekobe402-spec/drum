@@ -50,7 +50,7 @@ section{border-top:1.5px solid var(--line);padding-top:14px}h2{font-size:17px;fo
 #lp[aria-pressed=true]{background:var(--back);border-color:var(--back);color:#06272b}
 #lib{border:0;padding:0}.sv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-bottom:8px}.sv button:first-child{text-align:left;line-height:1.35;background:var(--deep)}.sv b,.sv span{display:block;overflow-wrap:anywhere}.sv span{font-size:13px;font-weight:500;color:var(--soft)}
 #toast{position:absolute;left:8px;right:8px;bottom:8px;background:var(--ink);color:var(--deep);border-radius:8px;padding:8px 12px;font-size:14px;font-weight:700}
-#call[aria-pressed=true]{background:var(--back);border-color:var(--back);color:#06272b}.nc{grid-template-columns:6em minmax(0,1fr) 3.6em}.seg button{font-size:14px!important;padding-inline:2px!important}
+.smd{display:grid;gap:8px}.smd button{padding-inline:6px}.smd [aria-pressed=true]{background:var(--back);border-color:var(--back);color:#06272b}#md{color:var(--back)}.nc{grid-template-columns:6em minmax(0,1fr) 3.6em}.seg button{font-size:14px!important;padding-inline:2px!important}
 .bx{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:6px}
 .bx button{min-height:56px;font-size:24px;font-weight:900;padding:2px;color:var(--soft);background:var(--deep)}.bx [aria-pressed=true]{background:#7fc4c040;border-color:var(--back);color:var(--ink)}
 .bx .hit{border-color:#fff;box-shadow:inset 0 0 0 2px #fff}.bx .hit[aria-pressed=true]{background:var(--drum);border-color:var(--drum);color:#1c0a05;box-shadow:none}
@@ -89,8 +89,7 @@ html:has(.playing){height:100%}body.playing{height:100%;min-height:440px}.playin
   <p>曲を選ぶと、この端末の中で音を楽器ごとに分けて、保存します。曲は外に送られません。</p>
   <label class="file main">OPEN SONG<input id="file" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.aif,.aiff,.flac"></label>
   <section id="lib" hidden><h2>MY SONGS</h2><div id="list"></div></section>
-  <button id="call" aria-pressed="false">通話しながら使う OFF</button>
-  <p class="soft" id="calln" hidden>通話を切らずに音を混ぜます。この間は、iPhoneが消音モードだと音が出ません。曲を分けるときは、画面を開いたままにしてください。</p>
+  <div class="smd"><b>SOUND MODE</b><div class="two"><button id="ma" aria-pressed="true">PLAY ON SILENT</button><button id="mc" aria-pressed="false">KEEP CALL</button></div><p class="soft" id="calln"></p></div>
   <button id="gom">METRONOME</button>
   <button id="demo">TRY DEMO（30秒）</button>
   <p class="soft">使える曲：CDから取り込んだ曲、購入した曲のファイル。Apple Musicの配信曲は保護されていて読めません。</p>
@@ -119,7 +118,7 @@ html:has(.playing){height:100%}body.playing{height:100%;min-height:440px}.playin
   <div class="play two"><button id="mt">TAP</button><button id="mg" class="main">START</button></div>
 </div>
 <div id="v3" class="pl" hidden>
-  <div class="hd"><p class="name" id="song"></p><button id="b3">SONGS</button></div>
+  <div class="hd"><p class="name" id="song"></p><button id="md"></button><button id="b3">SONGS</button></div>
   <div class="wv"><div class="bw"><canvas id="big" aria-label="ドラムの波形"></canvas><canvas id="pen2" role="img" aria-label="曲に合わせて動く振り子" hidden></canvas><video id="vid" playsinline muted hidden></video><span id="rt" hidden></span><p id="toast" role="status" hidden></p><span id="now">0:00</span><span id="tot"></span></div><canvas id="all" aria-label="曲全体。触れた場所へ移動"></canvas></div>
   <div class="play"><button id="top">TOP</button><button id="pp" class="main">PLAY</button><button id="bk">−5 SEC</button></div>
   <div class="pn">
@@ -502,7 +501,10 @@ let tp=[];const tapped=(x,gap)=>{if(tp.length&&(x-tp[tp.length-1]>gap||x<tp[tp.l
 $('stap').onclick=()=>{if(!on){toast('曲を再生しながら、拍に合わせて4回以上押してください。');return}const v=tapped(here(),SR*2.5);$('stap').textContent=tp.length<4?'あと'+(4-tp.length)+'回':'TAP SYNC';if(v){const a=tp[tp.length-1],per=Math.max(18,Math.min(260,v/441)),E=S.on.E;let b=Math.round(a/441),w=Math.round(per*.18),m=b;for(let d=-w;d<=w;d++)if((E[b+d]||0)*(1-Math.abs(d)/w/2)>(E[m]||0)*(1-Math.abs(m-b)/w/2))m=b+d;const one=tp[0];beats(per,m*441+220);const j=idx(one+per*441/2);S.bt.one=((j%4)+4)%4;keep();toast('TAPに合わせました（最初に押した所が1拍目）')}};
 $('mt').onpointerdown=()=>{audio();const v=tapped(performance.now(),2500);if(v)setB(60000/v)};
 $('mg').onclick=()=>mgo(!mon);$('m-').onclick=()=>setB(bpm-1);$('m+').onclick=()=>setB(bpm+1);$('mr').oninput=e=>setB(+e.target.value);
-const cui=()=>{$('call').setAttribute('aria-pressed',call);$('call').textContent='通話しながら使う '+(call?'ON':'OFF');$('calln').hidden=!call};$('call').onclick=()=>{call=!call;try{localStorage.setItem('call',call?'1':'0')}catch{}hush.pause();sess();cui()};cui();
+const MN=['消音モードでも音が出ます。通話中に鳴らすと、通話は切れます。','通話を切らずに音を混ぜます。消音モードだと音が出ません。曲を分けるときは、画面を開いたままにしてください。'];
+const cui=()=>{$('ma').setAttribute('aria-pressed',!call);$('mc').setAttribute('aria-pressed',call);$('calln').textContent=MN[+call];$('md').textContent=call?'CALL OK':'SILENT OK';$('md').setAttribute('aria-label','音の出し方：'+(call?'通話を切らない':'消音でも鳴らす')+'。押すと切り替え')};
+const setMode=v=>{if(v===call||mr)return;call=v;try{localStorage.setItem('call',call?'1':'0')}catch{}hush.pause();sess();if(on||mon||work)unmute(true);if(ctx)audio();cui();if(!$('v3').hidden)toast(MN[+call])};
+$('ma').onclick=()=>setMode(false);$('mc').onclick=()=>setMode(true);$('md').onclick=()=>setMode(!call);cui();
 $('gom').onclick=()=>{tp=[];show(4);setB(bpm);mui();mdraw()};$('mx').onclick=()=>{mgo(false);show(0)};
 new ResizeObserver(()=>mdraw()).observe($('pen'));new ResizeObserver(()=>draw()).observe($('pen2'));
 /* セクション：小節ごとの音の感じを比べ、変わり目で分ける */
