@@ -11,6 +11,6 @@ onmessage=async e=>{const d=e.data;
   try{const wait=new Map(),load=d.ports.map(()=>0);let id=0;
     d.ports.forEach((p,i)=>{p.onmessage=({data:m})=>{const w=wait.get(m.id);wait.delete(m.id);load[i]--;m.e?w[1](new Error(m.e)):w[0](m.m)}});
     const run=(j,x)=>new Promise((ok,no)=>{let b=-1;d.who[j].forEach(i=>{if(b<0||load[i]<load[b])b=i});load[b]++;wait.set(++id,[ok,no]);d.ports[b].postMessage({id,j,x})}); // すいている係に渡す
-    const r=await separate(d.mode,d.L,d.R,(k,v,s)=>postMessage({k,v,s}),run,d.ahead);
-    postMessage({k:'done',out:r},r.map(a=>a.buffer));
+    await separate(d.mode,d.L,d.R,(k,v,s,z)=>postMessage({k,v,s,z}),run,d.ahead,d.from,(c,p,a)=>postMessage({k:'part',c,p,a},a.map(x=>x.buffer)));
+    postMessage({k:'done'});
   }catch(x){err('計算',x)}};

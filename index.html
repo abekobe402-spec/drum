@@ -63,8 +63,8 @@ section{border-top:1.5px solid var(--line);padding-top:14px}h2{font-size:17px;fo
 .selb{position:relative;border:1.5px solid var(--line);border-radius:10px;display:grid;place-items:center;font-weight:700}.selb select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px}.selb:focus-within{outline:3px solid #fff;outline-offset:2px}
 .gp [aria-pressed=true]{background:var(--back);border-color:var(--back);color:#06272b}#vid{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;border-radius:12px 12px 0 0}#vid.me{transform:scaleX(-1)}
 #rt{position:absolute;top:6px;left:50%;transform:translateX(-50%);background:#c8201a;color:#fff;font-weight:700;font-size:15px;padding:0 10px;border-radius:6px}
-#strip{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--ink);color:var(--deep);font-weight:700;font-size:13px;line-height:1.3;padding:5px max(12px,env(safe-area-inset-left,0px)) calc(5px + env(safe-area-inset-bottom,0px));text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#strip i{position:absolute;left:0;top:0;height:3px;width:0;background:var(--drum)}
-body.bg.playing main{padding-bottom:34px}body.bg main{padding-bottom:60px}
+#strip{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--ink);color:var(--deep);font-weight:700;font-size:13px;line-height:1.3;padding:5px max(12px,env(safe-area-inset-left,0px)) calc(5px + env(safe-area-inset-bottom,0px));text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#strip{display:flex;align-items:center;justify-content:center;gap:10px;min-height:34px}#strip span{overflow:hidden;text-overflow:ellipsis}#strip button{flex:none;min-height:28px;padding:0 10px;font-size:12px;color:var(--deep);border-color:#071d2255;border-radius:6px}#strip i{position:absolute;left:0;top:0;height:3px;width:0;background:var(--drum)}
+body.bg.playing main{padding-bottom:calc(44px + env(safe-area-inset-bottom,0px))}body.bg main{padding-bottom:60px}
 /* 再生画面：スクロールなしで1画面に収める */
 html:has(.playing){height:100%}body.playing{height:100%;min-height:440px}.playing header{display:none}
 .playing main{height:100%;padding-block:8px}
@@ -83,7 +83,7 @@ html:has(.playing){height:100%}body.playing{height:100%;min-height:440px}.playin
 </style>
 </head><body>
 <header><h1>Woodshed</h1></header>
-<div id="strip" role="status" hidden><span id="stt"></span><i id="stp"></i></div>
+<div id="strip" role="status" hidden><span id="stt"></span><button id="stx" hidden>CANCEL</button><i id="stp"></i></div>
 <main>
 <div id="v0" class="stack">
   <p>曲を選ぶと、この端末の中で音を楽器ごとに分けて、保存します。曲は外に送られません。</p>
@@ -91,9 +91,7 @@ html:has(.playing){height:100%}body.playing{height:100%;min-height:440px}.playin
   <section id="lib" hidden><h2>MY SONGS</h2><div id="list"></div></section>
   <div class="smd"><b>SOUND MODE</b><div class="two"><button id="ma" aria-pressed="true">PLAY ON SILENT</button><button id="mc" aria-pressed="false">KEEP CALL</button></div><p class="soft" id="calln"></p></div>
   <button id="gom">METRONOME</button>
-  <button id="demo">TRY DEMO（30秒）</button>
   <p class="soft">使える曲：CDから取り込んだ曲、購入した曲のファイル。Apple Musicの配信曲は保護されていて読めません。</p>
-  <p class="soft">お試し曲：Karissa Hobbs “Let's Go Fishin'” の抜粋（<a style="color:inherit" href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>）</p>
 </div>
 <div id="v1" class="stack" hidden>
   <p class="name" id="pick"></p>
@@ -107,10 +105,10 @@ html:has(.playing){height:100%}body.playing{height:100%;min-height:440px}.playin
 </div>
 <div id="v2" class="stack" hidden aria-live="polite">
   <p class="name" id="stage">準備中</p><div class="bar"><i id="pg"></i></div>
-  <p class="soft" id="eta"></p><button id="bgb">裏で進めて、ほかの曲を練習する</button><p class="soft">終わるまで、別のアプリに移っても続くようにしています。止まっていたら、この画面に戻ると続きから進みます。アプリを完全に閉じると、最初からやり直しです。</p>
+  <p class="soft" id="eta"></p><button id="bgb">裏で進めて、ほかの曲を練習する</button><p class="soft">別のアプリに移っても大丈夫です。途中で止まっても、次に開いたときに続きから自動で再開します。</p>
 </div>
 <div id="v4" class="mt" hidden>
-  <div class="hd"><p class="name">METRONOME</p><button id="mx">BACK</button></div>
+  <div class="hd"><p class="name" id="mnm">METRONOME</p><button id="md2"></button><button id="mx">BACK</button></div>
   <div class="pw"><canvas id="pen" role="img" aria-label="メトロノームの振り子"></canvas></div>
   <div class="bpm"><button id="m-" aria-label="1遅く">−</button><p><b id="mb">120</b> BPM</p><button id="m+" aria-label="1速く">＋</button></div>
   <input id="mr" type="range" min="30" max="260" value="120" aria-label="速さ">
@@ -180,8 +178,10 @@ function unmute(v){sess();if(call){hush.pause();return}
   try{const m=navigator.mediaSession;if(m){m.metadata=new MediaMetadata({title,artist:'Woodshed'});m.setActionHandler('play',()=>{if(S&&!on)start()});m.setActionHandler('pause',()=>stop())}}catch{}}
 /* 保存：分けた曲をこの端末の中だけに残す */
 let dbp;
-function db(store,how,fn){
-  dbp??=new Promise((ok,no)=>{const r=indexedDB.open('drum-practice',1);r.onupgradeneeded=()=>{r.result.createObjectStore('songs',{keyPath:'id'});r.result.createObjectStore('data');r.result.createObjectStore('parts')};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);r.onblocked=()=>no(new Error('blocked'))});
+// 別のアプリから戻ったときに保存場所との接続が切れていることがあるので、一度つなぎ直す
+function db(store,how,fn){return db1(store,how,fn).catch(e=>{if(e&&e.name==='QuotaExceededError')throw e;dbp=null;return db1(store,how,fn)})}
+function db1(store,how,fn){
+  dbp??=new Promise((ok,no)=>{const r=indexedDB.open('drum-practice',1);r.onupgradeneeded=()=>{r.result.createObjectStore('songs',{keyPath:'id'});r.result.createObjectStore('data');r.result.createObjectStore('parts')};r.onsuccess=()=>{const d=r.result;d.onclose=d.onversionchange=()=>{try{d.close()}catch{}dbp=null};ok(d)};r.onerror=()=>no(r.error);r.onblocked=()=>no(new Error('blocked'))});
   dbp.catch(()=>{dbp=null});
   return dbp.then(d=>new Promise((ok,no)=>{const t=d.transaction(store,how),q=fn(t.objectStore(store));t.oncomplete=()=>ok(q&&q.result);t.onerror=t.onabort=()=>no(t.error||new Error('保存できません'))}));
 }
@@ -230,27 +230,54 @@ const label=t=>{if(!call)try{navigator.mediaSession.metadata=new MediaMetadata({
 const seen=()=>document.hidden?new Promise(ok=>{const f=()=>{if(!document.hidden){document.removeEventListener('visibilitychange',f);ok()}};document.addEventListener('visibilitychange',f)}):Promise.resolve();
 const toast2=()=>fail('いま別の曲を分けています。終わってから、もう一度押してください。');
 let runs=0,bgd=false,bgt='';
-function strip_(t,p){$('stt').textContent=t;$('stp').style.width=p*100+'%';$('strip').hidden=!t;document.body.classList.toggle('bg',!!t);if(S&&!$('v3').hidden)draw()}
+function strip_(t,p){$('stt').textContent=t;$('stp').style.width=p*100+'%';$('strip').hidden=!t;$('stx').hidden=!t||!bgd;document.body.classList.toggle('bg',!!t);if(S&&!$('v3').hidden)draw()}
 
+/* 途中経過を端末に残しながら分ける。iPhoneに裏で止められても、次に開いたとき続きから再開する */
+const KN={two:1,five:4},jobKeys=()=>IDBKeyRange.bound('job/','job/\uffff');let quit=null,quitting=false;
+const clearJob=async()=>{try{await db('parts','readwrite',o=>o.delete('job'));await db('data','readwrite',o=>o.delete(jobKeys()))}catch{}};
+const jobMeta=j=>({name:j.name,mode:j.mode,n:j.n,k:j.k,kills:j.kills,rk:j.rk,stuck:j.stuck,cut:j.cut});
+function newJob(o){const j={k:0,kills:0,rk:0,stuck:0,...o,out:Array.from({length:KN[o.mode]*2},()=>new Int16Array(o.n)),q:Promise.resolve()};
+  j.part=(c,p,a)=>{a.forEach((x,i)=>j.out[i].set(x,p));j.k=c+1;if(j.keep)j.q=j.q.then(async()=>{if(!j.keep)return;await db('data','readwrite',o=>o.put({p,a},'job/p'+c));await db('parts','readwrite',o=>o.put({...jobMeta(j),k:c+1},'job'))}).catch(()=>{j.keep=false;clearJob()})};return j}
 async function run(sec){
-  if(busy){toast2();return}busy=true;const mine=++runs,name=title,trial=demo;bgd=false;bgt=name;$('bgb').hidden=trial;const mode=$('m5').checked?'five':'two';if(mode==='five')sec=Math.min(sec,480);audio();fail('');show(2);stage('曲を読み込んでいます',0);$('eta').textContent='';hold(true);
+  if(busy){toast2();return}busy=true;const mine=++runs,name=title,trial=demo;bgd=false;quitting=false;bgt=name;$('bgb').hidden=trial;const mode=$('m5').checked?'five':'two';if(mode==='five')sec=Math.min(sec,480);audio();fail('');show(2);stage('曲を読み込んでいます',0);$('eta').textContent='';hold(true);
+  let j;
   try{
     let ab;try{ab=await new Promise((ok,no)=>{const p=ctx.decodeAudioData(raw.slice(0),ok,no);p&&p.catch&&p.catch(no)})}
     catch{throw new Error('この曲は読めませんでした。保護された配信曲か、対応していない形式です。MP3、M4A、WAVのファイルで試してください。')}
     const n=Math.min(ab.length,sec*SR),i16=c=>{const a=ab.getChannelData(Math.min(c,ab.numberOfChannels-1)),o=new Int16Array(n);for(let i=0;i<n;i++)o[i]=Math.max(-1,Math.min(1,a[i]))*32767;return o};
-    const L=i16(0),R=i16(1);ab=null;
-    const cutAt=n===sec*SR&&sec>30,t0=performance.now(),d=await separate(mode,L,R);
-    const sec1=(performance.now()-t0)/1000,msg=mmss(L.length/SR)+'の曲を'+Math.round(sec1)+'秒で分けました'+(d.crew>1?'（'+d.crew+'人で手分け）':'');
-    if(bgd){stage('保存しています',1);const ok=await save(mode,[L,R,...d.out],name,L.length);bgd=false;strip_(ok?'「'+name+'」ができました。MY SONGS から開けます。':'「'+name+'」は保存できませんでした。端末の空き容量を確認してください。',1);if(mine===runs)library();setTimeout(()=>{if(!busy)strip_('',0)},8000)}
-    else{load(L,R,mode,d.out,{sec:sec1,main:d.main,crew:d.crew,cut:cutAt});S.msg=msg;if(trial)toast(msg);busy=false;if(!trial)await save(mode,[L,R,...d.out],name,L.length,S)} // 保存中でも次の曲を開ける
-  }catch(e){const t=e.message||String(e);if(bgd){bgd=false;strip_('',0);if($('v3').hidden)fail(t);else toast(t)}else{fail(t);show(raw?1:0)}}
+    j=newJob({name,mode,n,L:i16(0),R:i16(1),trial,cut:n===sec*SR&&sec>30});ab=null;
+    if(!trial){stage('途中から再開できるように準備しています',0);try{await clearJob();await db('data','readwrite',o=>o.put(j.L.buffer.slice(0),'job/L'));await db('data','readwrite',o=>o.put(j.R.buffer.slice(0),'job/R'));await db('parts','readwrite',o=>o.put(jobMeta(j),'job'));j.keep=true}catch{clearJob()}}
+  }catch(e){fail(e.message||String(e));show(raw?1:0);if(mine===runs){hold(false);busy=false}return}
+  await go(j,mine);
+}
+async function go(j,mine){
+  const{name,mode,L,R,trial}=j;
+  try{
+    const t0=performance.now(),d=await separate(mode,L,R,j),sec1=(performance.now()-t0)/1000,msg=mmss(j.n/SR)+'の曲を'+(j.kills?'途中から再開して分けました':Math.round(sec1)+'秒で分けました'+(d.crew>1?'（'+d.crew+'人で手分け）':''));
+    await j.q;
+    if(bgd){stage('保存しています',1);const ok=await save(mode,[L,R,...j.out],name,j.n);bgd=false;if(ok){j.keep=false;await clearJob()}strip_(ok?'「'+name+'」ができました。MY SONGS から開けます。':'「'+name+'」は保存できませんでした。端末の空き容量を確認してください。',1);if(mine===runs)library();setTimeout(()=>{if(!busy)strip_('',0)},8000)}
+    else{load(L,R,mode,j.out,{sec:sec1,main:d.main,crew:d.crew,cut:j.cut});S.msg=msg;if(trial)toast(msg);else{if(await save(mode,[L,R,...j.out],name,j.n,S)){j.keep=false;await clearJob()}}}
+  }catch(e){const t=e.message||String(e);j.keep=false;await j.q;if(quitting)await clearJob();
+    if(bgd||quitting){bgd=false;strip_('',0);if(!quitting){if($('v3').hidden)fail(t);else toast(t)}}else{fail(t);show(raw?1:0)}}
   if(mine===runs){hold(false);busy=false}
 }
+async function resume(){
+  if(busy)return;let m;try{m=await db('parts','readonly',o=>o.get('job'))}catch{}if(!m||busy)return;
+  busy=true;const mine=++runs;quitting=false;bgt=m.name;bgd=true;
+  try{
+    const stuck=m.k>m.rk?0:(m.stuck||0)+1;if(stuck>4){await clearJob();throw new Error('「'+m.name+'」は何度か途中で止まったので、中止しました。もう一度 OPEN SONG から入れてください。')}
+    strip_('「'+m.name+'」の続きから再開します',0);
+    const g=k=>db('data','readonly',o=>o.get('job/'+k)),l=await g('L'),r=await g('R');if(!l||!r)throw new Error('');
+    const j=newJob({...m,L:new Int16Array(l),R:new Int16Array(r),kills:(m.kills||0)+1,stuck,rk:m.k});let k=0;
+    for(;k<m.k;k++){const x=await g('p'+k);if(!x)break;x.a.forEach((a,i)=>j.out[i].set(a,x.p))}j.k=k;j.keep=true;
+    await db('parts','readwrite',o=>o.put(jobMeta(j),'job'));hold(true);await go(j,mine);
+  }catch(e){bgd=false;busy=false;strip_('',0);if(e.message)fail(e.message);else clearJob()}
+}
 const stage=(t,p)=>{if(bgd){strip_('「'+bgt+'」'+t,p);return}$('stage').textContent=t;$('pg').style.width=(p*100).toFixed(1)+'%'};
-function prog(k,v,s){
+function prog(k,v,s,z=0){
   if(k==='load')stage('部品を読み込んでいます',v);
   else if(k==='init')stage('抜き出しの準備中',1);
-  else if(k==='run'){stage('音を分けています '+Math.round(v*100)+'%',v);const r=s/v-s;$('eta').textContent=v<1?'あと約'+Math.max(1,Math.round(r))+'秒':'';if(bgd)strip_('「'+bgt+'」を裏で分けています '+Math.round(v*100)+'%'+(v<1?'（あと約'+Math.max(1,Math.round(r))+'秒）':''),v)}
+  else if(k==='run'){stage('音を分けています '+Math.round(v*100)+'%',v);const r=v>z?s*(1-v)/(v-z):0;$('eta').textContent=v<1?'あと約'+Math.max(1,Math.round(r))+'秒':'';if(bgd)strip_('「'+bgt+'」を裏で分けています '+Math.round(v*100)+'%'+(v<1?'（あと約'+Math.max(1,Math.round(r))+'秒）':''),v)}
 }
 async function get(url,total,cb){
   const c=await db('parts','readonly',o=>o.get(url)).catch(()=>null);if(c&&c.byteLength){cb(total);return c}
@@ -276,26 +303,29 @@ async function files(mode){const l=[['ort-simd.wasm',10551547],...FILES[mode].ma
 function worker(){return new Promise(ok=>{let w;const no=()=>{clearTimeout(t);try{w&&w.terminate()}catch{}ok(null)},t=setTimeout(no,8000);
   try{w=new Worker(new URL('worker.js',document.baseURI),{type:'module'});w.onerror=no;w.onmessage=e=>{if(e.data.k==='ready'){clearTimeout(t);w.onerror=null;ok(w)}}}catch{no()}})}
 /* 手分けして計算する。crew：計算係の人数 */
-async function team(mode,L,R,crew){
-  const f=await files(mode),n=f.models.length,all=[];let used=0;
+async function team(mode,L,R,crew,job){
+  const f=await files(mode),n=f.models.length,all=[];let dog,last=performance.now();const alive=()=>{last=performance.now()};
   try{
     for(let i=0;i<crew+1;i++){const w=await worker();if(!w)throw new Error('係を増やせません');all.push(w)}
+    if(quitting)throw new Error('中止');
     const[main,...nets]=all,ports=[],who=Array.from({length:n},()=>[]);
     prog('init',0);let up=0;
     const jobs=nets.map((_,i)=>n===1?[0]:f.models.map((_,j)=>j).filter(j=>j%nets.length===i));
+    document.addEventListener('visibilitychange',alive);
     return await new Promise((ok,no)=>{
-      const bad=e=>{no(new Error(e.message||'停止'))};
-      main.onerror=bad;main.onmessage=({data:m})=>m.k==='done'?ok(m.out):m.k==='error'?no(new Error(m.v)):prog(m.k,m.v,m.s);
+      const bad=e=>{no(new Error(e.message||'停止'))};quit=()=>no(new Error('中止'));
+      dog=setInterval(()=>{if(!document.hidden&&performance.now()-last>60000)no(new Error('途中で反応がなくなりました'))},5000);
+      main.onerror=bad;main.onmessage=({data:m})=>{alive();m.k==='done'?ok():m.k==='part'?job.part(m.c,m.p,m.a):m.k==='error'?no(new Error(m.v)):prog(m.k,m.v,m.s,m.z)};
       nets.forEach((w,i)=>{const c=new MessageChannel();ports.push(c.port1);jobs[i].forEach(j=>who[j].push(i));w.onerror=bad;
-        w.onmessage=({data:m})=>{if(m.k==='error')no(new Error(m.v));if(m.k==='up'){prog('init',++up/nets.length);if(up===nets.length)main.postMessage({k:'main',mode,L,R,ports,who,ahead:n===1?nets.length+1:nets.length>1?2:1},ports)}};
+        w.onmessage=({data:m})=>{alive();if(m.k==='error')no(new Error(m.v));if(m.k==='up'){prog('init',++up/nets.length);if(up===nets.length)main.postMessage({k:'main',mode,L,R,ports,who,from:job.k,ahead:n===1?nets.length+1:nets.length>1?2:1},ports)}};
         const ms=jobs[i].map(j=>({j,buf:n===1?f.models[0].slice(0):f.models[j]}));w.postMessage({k:'net',wasm:f.wasm,models:ms,port:c.port2},[c.port2,...ms.map(x=>x.buf)])});
     });
-  }finally{for(const w of all)w.terminate()} // 終わったら記憶をあける
+  }finally{quit=null;clearInterval(dog);document.removeEventListener('visibilitychange',alive);for(const w of all)w.terminate()} // 終わったら記憶をあける
 }
-async function separate(mode,L,R){
-  const hc=navigator.hardwareConcurrency||2,crew=window.__crew||Math.max(1,Math.min(3,hc-1)),why=[];
-  for(const c of crew>1?[crew,1]:[1])try{return{out:await team(mode,L,R,c),crew:c}}catch(e){why.push(c+'人 '+e.message)}
-  try{const c=await import(new URL('core.js',document.baseURI).href),f=await files(mode),run=await c.makeRunner(f.wasm,f.models.map((buf,j)=>({j,buf})));return{out:await c.separate(mode,L,R,prog,run),main:true}}
+async function separate(mode,L,R,job){
+  const hc=navigator.hardwareConcurrency||2,crew=Math.max(1,(window.__crew||Math.min(3,hc-1))-job.kills),why=[]; // 止められたことがあれば、人数を減らして軽くする
+  for(const c of crew>1?[crew,1,1]:[1,1])try{await team(mode,L,R,c,job);return{crew:c}}catch(e){if(quitting)throw e;why.push(c+'人 '+e.message);await seen()}
+  try{const c=await import(new URL('core.js',document.baseURI).href),f=await files(mode),run=await c.makeRunner(f.wasm,f.models.map((buf,j)=>({j,buf})));await c.separate(mode,L,R,prog,async(...a)=>{if(quitting)throw new Error('中止');return run(...a)},1,job.k,job.part);return{main:true}}
   catch(e){throw new Error('うまく分けられませんでした。この文字を教えてください：'+why.join(' / ')+' / 画面 '+(e.message||e))}
 }
 /* 再生：短い音のかたまりを少し先まで並べていく。テンポを変えても音程は変えない */
@@ -501,10 +531,10 @@ let tp=[];const tapped=(x,gap)=>{if(tp.length&&(x-tp[tp.length-1]>gap||x<tp[tp.l
 $('stap').onclick=()=>{if(!on){toast('曲を再生しながら、拍に合わせて4回以上押してください。');return}const v=tapped(here(),SR*2.5);$('stap').textContent=tp.length<4?'あと'+(4-tp.length)+'回':'TAP SYNC';if(v){const a=tp[tp.length-1],per=Math.max(18,Math.min(260,v/441)),E=S.on.E;let b=Math.round(a/441),w=Math.round(per*.18),m=b;for(let d=-w;d<=w;d++)if((E[b+d]||0)*(1-Math.abs(d)/w/2)>(E[m]||0)*(1-Math.abs(m-b)/w/2))m=b+d;const one=tp[0];beats(per,m*441+220);const j=idx(one+per*441/2);S.bt.one=((j%4)+4)%4;keep();toast('TAPに合わせました（最初に押した所が1拍目）')}};
 $('mt').onpointerdown=()=>{audio();const v=tapped(performance.now(),2500);if(v)setB(60000/v)};
 $('mg').onclick=()=>mgo(!mon);$('m-').onclick=()=>setB(bpm-1);$('m+').onclick=()=>setB(bpm+1);$('mr').oninput=e=>setB(+e.target.value);
-const MN=['消音モードでも音が出ます。通話中に鳴らすと、通話は切れます。','通話を切らずに音を混ぜます。消音モードだと音が出ません。曲を分けるときは、画面を開いたままにしてください。'];
-const cui=()=>{$('ma').setAttribute('aria-pressed',!call);$('mc').setAttribute('aria-pressed',call);$('calln').textContent=MN[+call];$('md').textContent=call?'CALL OK':'SILENT OK';$('md').setAttribute('aria-label','音の出し方：'+(call?'通話を切らない':'消音でも鳴らす')+'。押すと切り替え')};
+const MN=['消音モードでも音が出ます。通話中に鳴らすと、通話は切れます。','通話を切らずに音を混ぜます。消音モードだと音が出ません。別のアプリに移っている間は、曲を分ける作業が止まります（戻ると続きから進みます）。'];
+const cui=()=>{$('ma').setAttribute('aria-pressed',!call);$('mc').setAttribute('aria-pressed',call);$('calln').textContent=MN[+call];for(const i of['md','md2']){$(i).textContent=call?'CALL OK':'SILENT OK';$(i).setAttribute('aria-label','音の出し方：'+(call?'通話を切らない':'消音でも鳴らす')+'。押すと切り替え')}$('mnm').textContent=call?'消音中は無音':'METRONOME'};
 const setMode=v=>{if(v===call||mr)return;call=v;try{localStorage.setItem('call',call?'1':'0')}catch{}hush.pause();sess();if(on||mon||work)unmute(true);if(ctx)audio();cui();if(!$('v3').hidden)toast(MN[+call])};
-$('ma').onclick=()=>setMode(false);$('mc').onclick=()=>setMode(true);$('md').onclick=()=>setMode(!call);cui();
+$('ma').onclick=()=>setMode(false);$('mc').onclick=()=>setMode(true);$('md').onclick=$('md2').onclick=()=>setMode(!call);cui();
 $('gom').onclick=()=>{tp=[];show(4);setB(bpm);mui();mdraw()};$('mx').onclick=()=>{mgo(false);show(0)};
 new ResizeObserver(()=>mdraw()).observe($('pen'));new ResizeObserver(()=>draw()).observe($('pen2'));
 /* セクション：小節ごとの音の感じを比べ、変わり目で分ける */
@@ -564,7 +594,6 @@ ru();
 /* 操作 */
 $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f){try{await open(await f.arrayBuffer(),f.name.replace(/\.[^.]+$/,''))}catch{fail('ファイルを開けませんでした。もう一度選んでください。')}}};
 $('bgb').onclick=()=>{bgd=true;show(0);strip_('「'+bgt+'」を裏で分けています',0)};
-$('demo').onclick=async()=>{audio();try{const r=await fetch(new URL('demo.mp3',document.baseURI));if(!r.ok)throw 0;open(await r.arrayBuffer(),"お試し曲（Let's Go Fishin'）",true)}catch{fail('お試し曲を読み込めませんでした。')}};
 $('short').onclick=()=>run(30);$('full').onclick=()=>run(1200);
 const again=()=>{if(rb&&!confirmTab())return;if(mr)recStop();stop();if(rb)recDrop();camOff();S=null;fail('');show(0)};library();$('b1').onclick=$('b3').onclick=again;
 $('pp').onclick=()=>on?stop():start(true);$('top').onclick=()=>seek(loop&&A!=null?A:0);$('bk').onclick=()=>seek(here()-5*SR);
@@ -590,6 +619,9 @@ $('sb').onclick=()=>{const p=here();if(setAB(A??0,p)){loop=true;seek(A);ui()}};
 $('am').onclick=()=>setAB(A-SR*.1,B);$('ap').onclick=()=>setAB(A+SR*.1,B);$('bm').onclick=()=>setAB(A,B-SR*.1);$('bp').onclick=()=>setAB(A,B+SR*.1);
 $('lp').onclick=()=>{loop=!loop;if(loop)seek(A);ui();keep()};$('cl').onclick=()=>{A=B=null;loop=false;sloop=false;slu();ui();draw();keep()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(on){audio();pump()}if(mon){audio();mpump()}if(work){awake();if(!call&&hush.paused)hush.play().catch(()=>{})}});
+$('stx').onclick=()=>{const b=$('stx');if(b.dataset.y){delete b.dataset.y;b.textContent='CANCEL';quitting=true;quit&&quit()}else{b.dataset.y=1;b.textContent='本当に？';setTimeout(()=>{delete b.dataset.y;b.textContent='CANCEL'},4000)}};
+document.addEventListener('pointerdown',()=>{if(work&&!call&&hush.paused)unmute(true)},{passive:true});
+resume();
 mui();
 window.__t={hush,setKey:v=>{key=v;reset(pos)},get rb(){return rb},get when(){return when},gainOf:i=>S.st[i].g.gain.value,sbpm,clicksAt,get mq(){return mq},get work(){return work},get S(){return S},here,seek,get on(){return on},chunk};
 ui();

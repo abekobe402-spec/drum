@@ -35,10 +35,11 @@ export async function makeRunner(wasm,models){
 // run(j,x): j番目のAIに計算させる関数。ahead: 同時に進めるかたまりの数
 // mode two: ドラムだけを返す（伴奏は元の音から引いて作る）
 // mode five: 歌・ドラム・ベース・ピアノを返す（その他は元の音から引いて作る）
-export async function separate(mode,L,R,on,run,ahead=1){
+// from: 何番目のかたまりから書き出すか（途中からの再開用）。emit(番号,位置,[音…]) で、できた分から順に渡す
+export async function separate(mode,L,R,on,run,ahead,from,emit){
   const five=mode==='five',NN=NETS[mode],K=five?4:1,len=L.length,frames=Math.ceil((len+N)/H)+1,step=T-2*M,t0=performance.now();
-  const ac=Array.from({length:K*2},()=>new Float32Array(T*H+N)),out=Array.from({length:K*2},()=>new Int16Array(len)),A=new Float32Array(N),B=new Float32Array(N),pool=[];
-  const total=Math.ceil(frames/step)*NN;let cnt=0,base=0; // acの先頭が指すフレーム番号
+  const ac=Array.from({length:K*2},()=>new Float32Array(T*H+N)),A=new Float32Array(N),B=new Float32Array(N),pool=[];
+  const chunks=Math.ceil(frames/step),total=chunks*NN,c0=Math.max(0,Math.min(from,chunks)-1),v0=c0/chunks;let cnt=c0*NN,base=c0*step; // acの先頭が指すフレーム番号
   const prep=f=>{
     const z=pool.pop()||{re:Array.from({length:T},()=>new Float32Array(N)),im:Array.from({length:T},()=>new Float32Array(N))},{re,im}=z,x=new Float32Array(2*T*F),s0=f-M; // 前後に余白をつけて継ぎ目を消す
     for(let t=0;t<T;t++){
@@ -51,11 +52,11 @@ export async function separate(mode,L,R,on,run,ahead=1){
         const lr=(a[k]+a[q])/2,li=(b[k]-b[q])/2,rr=(b[k]+b[q])/2,ri=(a[q]-a[k])/2;
         x[t*F+k]=Math.hypot(lr,li);x[(T+t)*F+k]=Math.hypot(rr,ri)}
     }
-    z.f=f;z.ms=Promise.all(Array.from({length:NN},(_,j)=>run(j,x).then(m=>{cnt++;on('run',Math.min(1,cnt/total),(performance.now()-t0)/1000);return m})));z.ms.catch(()=>{});
+    z.f=f;z.ms=Promise.all(Array.from({length:NN},(_,j)=>run(j,x).then(m=>{cnt++;on('run',Math.min(1,cnt/total),(performance.now()-t0)/1000,v0);return m})));z.ms.catch(()=>{});
     return z;
   };
-  const q=[];let nf=0;
-  for(let f=0;f<frames;f+=step){
+  const q=[];let nf=c0*step; // 前のかたまりの余韻が要るので、1つ手前から計算し直す
+  if(from<chunks)for(let f=c0*step;f<frames;f+=step){
     while(q.length<ahead&&nf<frames){q.push(prep(nf));nf+=step;await new Promise(r=>setTimeout(r))}
     const z=q.shift(),{re,im}=z,ms=await z.ms,s0=f-M;
     if(five){const dm=ms[1],o4=[ms[0],ms[2],ms[3],ms[4]]; // ドラムは専用のAIで先に決め、残りを4つで分け合う（合計は元の音と同じ）
@@ -77,9 +78,9 @@ export async function separate(mode,L,R,on,run,ahead=1){
     }
     // 確定した分を書き出して、残りを前へ詰める
     const done=step*H,p=base*H-N,i0=Math.max(0,-p),i1=Math.min(done,len-p);
-    ac.forEach((c,j)=>{const o=out[j];for(let i=i0;i<i1;i++)o[p+i]=Math.max(-1,Math.min(1,c[i]))*32767;c.copyWithin(0,done);c.fill(0,c.length-done)});
+    const w=Math.max(0,i1-i0),cs=ac.map(c=>{const o=new Int16Array(w);for(let i=0;i<w;i++)o[i]=Math.max(-1,Math.min(1,c[i0+i]))*32767;c.copyWithin(0,done);c.fill(0,c.length-done);return o});
+    if(f/step>=from)emit(f/step,p+i0,cs);
     base+=step;pool.push(z);
     await new Promise(r=>setTimeout(r));
   }
-  return out;
 }
