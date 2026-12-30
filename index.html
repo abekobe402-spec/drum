@@ -694,7 +694,7 @@ function mkKits(){const de=(q,sr)=>{const u=atob(q),m=u.length,b=ctx.createBuffe
 /* k：何拍目か（0〜3）。-1は8分や3連などの細かい刻み。acc：強い拍か。len：次の拍までの秒（声が長すぎるときに切る） */
 function click(t,k,set=live,vol=1,rate=1,len=0,acc=(set===mset?boxes:sbox())[k]===2){
   if(!kits)mkKits();if(!cg){cg=ctx.createGain();const dl=ctx.createDelay(.05);dl.delayTime.value=.006;cg.connect(dl);dl.connect(bus)}cg.gain.value=curve(mv);
-  const own=set===mset,sn=own?snd:snd2||snd,vi=/^VOICE/.test(sn)?+sn[6]-1:-1,vo=vi>=0&&k>=0&&kits.VOICE&&k<12,K=kits[vi>=0?'BLOCK':sn],av=own?curve(dv[5]):1,go=(b,at,v,r,cutAt)=>{if(!(v>0))return;const s=ctx.createBufferSource(),g=ctx.createGain();at=Math.max(at,ctx.currentTime);s.buffer=b;s.playbackRate.value=r;g.gain.value=v;s.connect(g);g.connect(cg);s.start(at);if(cutAt&&cutAt<.4){g.gain.setValueAtTime(v,at+cutAt*.85);g.gain.linearRampToValueAtTime(0,at+cutAt*.98)}set.add(s);s.onended=()=>set.delete(s)};
+  const own=set===mset,sn=own?snd:snd2||snd,vi=/^VOICE/.test(sn)?+sn[6]-1:-1,vo=vi>=0&&k>=0&&kits.VOICE&&k<12,K=kits[vi>=0?'METRO':sn],av=own?curve(dv[5]):1,go=(b,at,v,r,cutAt)=>{if(!(v>0))return;const s=ctx.createBufferSource(),g=ctx.createGain();at=Math.max(at,ctx.currentTime);s.buffer=b;s.playbackRate.value=r;g.gain.value=v;s.connect(g);g.connect(cg);s.start(at);if(cutAt&&cutAt<.4){g.gain.setValueAtTime(v,at+cutAt*.85);g.gain.linearRampToValueAtTime(0,at+cutAt*.98)}set.add(s);s.onended=()=>set.delete(s)};
   acc=acc&&av>0;if(vo)go(kits.VOICE[vi][k],t-VM[vi][k][2],vol,1,len);
   if(acc){go(K[1],t,av,K[2]);if(K[3])go(K[3],t,av,1)}else if(!vo)go(K[0],t,vol,rate)
 }
@@ -1034,7 +1034,7 @@ $('stx').onclick=()=>{const b=$('stx');if(b.dataset.y){delete b.dataset.y;b.text
 document.addEventListener('pointerdown',()=>{if((work||rd)&&!call&&hush.paused)unmute(true)},{passive:true});
 resume();
 mui();
-const VER=27;$('ver').textContent='v'+VER;let vnew=0;
+const VER=28;$('ver').textContent='v'+VER;let vnew=0;
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
 /* 新しい版が出ていたら、練習や読み込みの邪魔にならないとき（トップか曲選び）に開き直す */
 const vgo=()=>{if(!vnew||on||mon||busy||opening||mr||rb||ledit||($('v0').hidden&&$('v5').hidden))return;try{if(sessionStorage.getItem('v')===String(vnew))return;sessionStorage.setItem('v',vnew)}catch{return}location.reload()};
