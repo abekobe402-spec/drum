@@ -226,7 +226,7 @@ input[type=range]::-moz-range-track{height:2px;background:var(--trk)}input[type=
 <div id="v3" class="pl" hidden>
   <div class="hd"><p class="name" id="song"></p><button id="b3">SONGS</button></div>
   <div class="wv"><div class="bw"><canvas id="big" aria-label="ドラムの波形"></canvas><canvas id="bst" role="img" aria-label="拍の帯。数字に触れるとそこが1拍目、左右に動かすと拍を全部ずらす" hidden></canvas><button id="scb" aria-pressed="false">SCORE</button><button id="edb" hidden>EDIT</button><video id="vid" playsinline muted hidden></video><span id="rt" hidden></span><p id="toast" role="status" hidden></p><span id="now">0:00</span><span id="tot"></span></div><canvas id="all" aria-label="曲全体。触れた場所へ移動"></canvas></div>
-  <div class="play"><button id="top">TOP</button><button id="pp" class="main">PLAY</button><button id="bk">−5 SEC</button></div>
+  <div class="play"><button id="top" aria-label="曲の最初に戻る"><svg width="22" height="20" viewBox="0 0 22 20" fill="currentColor" aria-hidden="true" style="display:block;margin:auto"><rect x="2" y="2" width="3" height="16" rx="1"/><path d="M20 3v14a1 1 0 0 1-1.6.8L8 10.8a1 1 0 0 1 0-1.6l10.400-7A1 1 0 0 1 20 3z"/></svg></button><button id="pp" class="main">PLAY</button><button id="bk">−5 SEC</button></div>
   <div class="pn">
     <div class="tabs" role="tablist"><button id="t0" role="tab" aria-controls="q0">VOLUME</button><button id="t1" role="tab" aria-controls="q1">TEMPO</button><button id="t2" role="tab" aria-controls="q2">METRO</button><button id="t3" role="tab" aria-controls="q3">SECTION</button><button id="t4" role="tab" aria-controls="q4">REC</button></div>
     <div id="q0" role="tabpanel"><div class="seg"><button id="p0">MINUS ONE</button><button id="p1">DRUMS ONLY</button><button id="p2">ALL</button></div><div id="mix"></div></div>
@@ -1039,7 +1039,7 @@ mui();
 /* どのタブでも波形とタブの位置が動かないように、いちばん高いタブの高さを測って固定する */
 const fixH=()=>{const v=$('v3');if(v.hidden||!S)return;v.style.removeProperty('--ph');if(innerWidth>innerHeight&&innerHeight<520)return;let m=0;const t=$('tsr'),th=t.hidden;t.hidden=false;for(let i=0;i<4;i++){const p=$('q'+i),h=p.hidden;p.hidden=false;p.classList.add('ms');m=Math.max(m,p.offsetHeight);p.classList.remove('ms');p.hidden=h}t.hidden=th;v.style.setProperty('--ph',m+'px');draw()};
 {let w='';new ResizeObserver(()=>{const k=innerWidth+'x'+innerHeight+$('v3').hidden+(S?S.st.length:0);if(k!==w){w=k;requestAnimationFrame(fixH)}}).observe($('v3'))}document.fonts?.ready.then(()=>fixH());
-const VER=30;$('ver').textContent='v'+VER;let vnew=0;
+const VER=31;$('ver').textContent='v'+VER;let vnew=0;
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
 /* 新しい版が出ていたら、練習や読み込みの邪魔にならないとき（トップか曲選び）に開き直す */
 const vgo=()=>{if(!vnew||on||mon||busy||opening||mr||rb||ledit||($('v0').hidden&&$('v5').hidden))return;try{if(sessionStorage.getItem('v')===String(vnew))return;sessionStorage.setItem('v',vnew)}catch{return}location.reload()};
