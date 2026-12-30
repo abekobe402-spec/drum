@@ -42,7 +42,7 @@ async function hits(s,dL,dR,L,R,on,bt){
   return notes(P,V,T,bt,high(dL,dR))}
 /*NOTES*/
 // 種類ごとの「打った」とみなす確からしさ。V0〜V7は、これより弱い音を捨てる境目（ほかの楽器の音をタムとまちがえるのを防ぐ）。ここだけ直せばよい（tune.js が書き換える）
-const TH={KD:.55,SD:.7,TT:.65,HH:.4,OP:.65,FT:.75,RD:.12,CR:.85,CL:.5,CS:-8,OS:-7,RN:7,RS:.7,FN:4,flow:1,V0:.3,V1:0,V2:.9,V6:.4,V7:.7};
+const TH={KD:.65,SD:.6,TT:.7,HH:.9,OP:.8,FT:.8,RD:.08,CR:.9,CL:.5,CS:-8,OS:-12,RN:7,RS:.7,FN:3,flow:1,V0:.3,V1:0,V2:.85,V6:.4,V7:.6};
 /* 確からしさ → 音符 [秒, 種類, 強さ, 確率, 開なら1] */
 function notes(P,V,T,bt,hz,H=TH){
   const col=f=>{const x=new Float32Array(T);for(let t=0;t<T;t++)x[t]=f(t*8);return x},K=c=>col(i=>P[i+c]),pk=(X,th)=>{const r=[];for(let i=0;i<T;i++){const v=X[i];if(v<=th)continue;let m=true;for(let k=-3;k<=3;k++)if(i+k>=0&&i+k<T&&X[i+k]>v){m=false;break}if(m&&(!r.length||i-r[r.length-1]>3))r.push(i)}return r},
