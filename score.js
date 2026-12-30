@@ -37,10 +37,20 @@ async function hits(s,dL,dR,L,R,on){
   const a=await run1(dL,dR,v=>on(v/2)),b=await run1(L,R,v=>on(.5+v/2)),T=a.T,P=a.P,V=a.V;for(let i=0;i<P.length;i++){P[i]=P[i]*.7+(b.P[i]||0)*.3;V[i]=V[i]*.7+(b.V[i]||0)*.3}
   for(let t=0;t<T;t++)P[t*8+4]=Math.max(P[t*8+4],P[t*8+5]);
   const pk=(c,th)=>{const r=[];for(let i=0;i<T;i++){const v=P[i*8+c];if(v<=th)continue;let m=true;for(let k=-3;k<=3;k++)if(i+k>=0&&i+k<T&&P[(i+k)*8+c]>v){m=false;break}if(m&&(!r.length||i-r[r.length-1]>3))r.push(i)}return r},top=(c,i)=>{let m=0;for(let k=-3;k<=3;k++)if(i+k>=0&&i+k<T)m=Math.max(m,P[(i+k)*8+c]);return m};
-  let hh=pk(3,.28),rd=pk(4,.16);const sh=hh.reduce((q,i)=>q+top(3,i),0),sr=rd.reduce((q,i)=>q+top(4,i),0);
-  if(sr/(sh+sr+1e-6)<.4){hh=hh.concat(rd.filter(i=>!hh.some(j=>Math.abs(i-j)<5)));rd=[]}else{rd=rd.filter(i=>top(4,i)>.5*top(3,i));hh=hh.filter(i=>!rd.some(j=>Math.abs(i-j)<=3))}
+  let pd=[],hh=pk(3,.28),rd=pk(4,.16);const sh=hh.reduce((q,i)=>q+top(3,i),0),sr=rd.reduce((q,i)=>q+top(4,i),0);
+  if(sr/(sh+sr+1e-6)<.4){hh=hh.concat(rd.filter(i=>!hh.some(j=>Math.abs(i-j)<5)));rd=[]}else{rd=rd.filter(i=>top(4,i)>.5*top(3,i));pd=hh.filter(i=>rd.some(j=>Math.abs(i-j)<=3));hh=hh.filter(i=>!rd.some(j=>Math.abs(i-j)<=3))}
   const o=[],put=(l,k,c)=>l.forEach(i=>o.push([+(i*512/44100).toFixed(3),k,+Math.max(0,Math.min(1,V[i*8+c])).toFixed(2),+P[i*8+c].toFixed(2)]));
-  put(pk(0,.28),0,0);put(pk(1,.28),1,1);put(pk(2,.56),2,2);put(hh,3,3);put(rd,4,4);put(pk(6,.07),5,6);return o.sort((x,y)=>x[0]-y[0])}
+  put(pk(0,.28),0,0);put(pk(1,.28),1,1);put(pk(2,.56),2,2);put(hh,3,3);put(rd,4,4);put(pk(6,.07),5,6);put(pd,6,3);o.sort((x,y)=>x[0]-y[0]);
+  // クラッシュと同時のハイハット・ライドは、クラッシュにまとめる
+  const cr=o.filter(q=>q[1]===5).map(q=>q[0]),r=o.filter(q=>!((q[1]===3||q[1]===4)&&cr.some(t=>Math.abs(t-q[0])<.04)));openHat(r,dL,dR);
+  // ライドで刻んでいる間のハイハットは、足で踏んだ音とみなす（6番）
+  const rt=r.filter(q=>q[1]===4).map(q=>q[0]);for(const q of r)if(q[1]===3&&!q[4]&&rt.filter(t=>Math.abs(t-q[0])<1).length>1)q[1]=6;return r}
+/* ハイハットの開け閉め：叩いたあと、高い音（6kHzより上）がどれだけ伸びているかで見分ける。開いていれば5番目に1 */
+function openHat(o,L,R){const bq=(f,Q)=>{const w=2*Math.PI*f/44100,c=Math.cos(w),a=Math.sin(w)/2/Q,g=1+a;return[(1+c)/2/g,-(1+c)/g,(1+c)/2/g,-2*c/g,(1-a)/g,0,0]},st=(q,x)=>{const y=q[0]*x+q[5];q[5]=q[1]*x-q[3]*y+q[6];q[6]=q[2]*x-q[4]*y;return y},a=bq(6000,.5412),b=bq(6000,1.3066),m=Math.floor(L.length/441),e=new Float32Array(m);
+  for(let i=0;i<m;i++){let v=0;for(let j=i*441,z=j+441;j<z;j++){const y=st(b,st(a,(L[j]+R[j])/65536));v+=y*y}e[i]=Math.sqrt(v/441)+1e-6}
+  const avg=k=>{let v=0,n=0;for(let j=k;j<k+3&&j<m;j++){v+=e[j];n++}return n?v/n:1e-6};
+  for(const q of o){if(q[1]!==3)continue;const k=Math.round(q[0]*100);let g=9,sn=false;for(const u of o){const d=u[0]-q[0];if(d>.04&&d<g)g=d;if(u[1]===1&&Math.abs(d)<.03)sn=true}let t=1e-6;for(let j=Math.max(0,k-2);j<k+4&&j<m;j++)t=Math.max(t,e[j]);if(g<=.1)continue;
+    const d1=20*Math.log10(avg(k+9)/t),d2=g>.18?20*Math.log10(avg(k+16)/t):0;if(d1>(sn?-4:-7)&&d2>(sn?-10:-13))q[4]=1}}
 onmessage=async e=>{const d=e.data;try{
   let b=null,h=null;const nb=d.beat?.5:0;
   if(d.beat){const s=await open1(d.wasm.slice(0),d.beat);b=await beats(s,d.L,d.R,v=>post('run',{v:v*(d.hits?.6:1)}));try{await s.release()}catch{}post('beats',{b})}
