@@ -102,6 +102,11 @@ body:has(#v0:not([hidden])) main{max-width:1000px;padding-block:6px 8px}
 .ch{--c:#dcebea}.ch .nm{color:var(--ink)}.sg{min-height:38px;padding:0 12px;font-size:16px;font-variant-numeric:tabular-nums;border-color:var(--back)}.sub svg{display:block;height:26px;width:48px;overflow:visible}.sub label.off svg{opacity:.55}.bx.b5,.bx.b6,.bx.b7,.bx.b9{gap:4px}.bx.b2{grid-template-columns:repeat(2,minmax(0,1fr))}.bx.b3{grid-template-columns:repeat(3,minmax(0,1fr))}.bx.b5{grid-template-columns:repeat(5,minmax(0,1fr))}.bx.b6{grid-template-columns:repeat(6,minmax(0,1fr))}.bx.b7{grid-template-columns:repeat(7,minmax(0,1fr))}.bx.b9{grid-template-columns:repeat(9,minmax(0,1fr))}.bx.b12{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}.bx.b7 button,.bx.b9 button,.bx.b12 button{font-size:18px}.bx.b7 .acc::after,.bx.b9 .acc::after,.bx.b12 .acc::after{right:3px;top:0;font-size:12px}.mt .bx.b12 button,.pl .bx.b12 button{min-height:36px}.pw3{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px;height:calc(var(--h)*2.7)}.pw3 .pw{min-height:0}.pw3>div:last-child{display:grid;grid-template-rows:1fr auto;gap:6px;text-align:center}.pw3 p{margin:0;align-self:center;font-weight:900;font-size:30px;line-height:1.05;font-variant-numeric:tabular-nums}.pw3 p small{display:block;font-size:12px;color:var(--soft)}.pw3 button{min-height:var(--h);font-weight:900;touch-action:manipulation}.two.g4{grid-template-columns:1.1fr 1fr .9fr .9fr;gap:6px}.two.g4>*{padding-inline:3px;font-size:14px}.loop.lc{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
 #tsr{grid-template-columns:1fr 1.15fr 1fr 1fr;gap:6px}#tsr>*{padding-inline:3px;font-size:14px}#tsr p{white-space:nowrap;margin:0;align-self:center;text-align:center;font-weight:700}
 #lp[aria-pressed=true]{background:var(--back);border-color:var(--back);color:#06272b}.two.g4{grid-template-columns:1fr 1.05fr 1.05fr .9fr}
+#edb{position:absolute;top:5px;left:calc(50% + 46px);min-height:30px;padding:0 12px;font-size:13px;border-radius:8px;background:#071d22cc}.bw.tight #edb{left:auto;right:72px;top:4px;min-height:24px;padding:0 9px;font-size:11px}
+.eh{display:grid;grid-template-columns:34px minmax(0,1fr) 34px auto auto auto auto;gap:5px;align-items:center;margin-bottom:6px}.eh button{min-height:36px;padding:2px 7px;font-size:12px}.eh b{text-align:center;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.eg{display:grid;gap:3px;touch-action:manipulation}.eg span{font-size:11px;font-weight:700;align-self:center;color:var(--soft);white-space:nowrap}.eg button{min-height:0;height:clamp(25px,4.5vh,34px);padding:0;border-radius:6px;border-width:1px;background:var(--deep);font-size:15px;font-weight:900;line-height:1}.eg button.b{background:#12383f}.eg button.on{background:var(--drum);border-color:var(--drum);color:#1c0a05}.eg i{font:700 11px sans-serif;text-align:center;color:var(--soft)}
+.editing .tabs,.editing .pn>[role=tabpanel]{display:none!important}
+@media(max-width:360px){.eh{gap:3px;grid-template-columns:28px minmax(0,1fr) 28px auto auto auto auto}.eh button{padding:2px 4px;font-size:10.5px}.eh b{font-size:10.5px;letter-spacing:-.3px}}
 </style>
 </head><body>
 <header><h1>Woodshed <small id="ver"></small></h1></header>
@@ -149,7 +154,7 @@ body:has(#v0:not([hidden])) main{max-width:1000px;padding-block:6px 8px}
 </div>
 <div id="v3" class="pl" hidden>
   <div class="hd"><p class="name" id="song"></p><button id="md"></button><button id="b3">SONGS</button></div>
-  <div class="wv"><div class="bw"><canvas id="big" aria-label="ドラムの波形"></canvas><canvas id="bst" role="img" aria-label="拍の帯。数字に触れるとそこが1拍目、左右に動かすと拍を全部ずらす" hidden></canvas><button id="scb" aria-pressed="false">SCORE</button><video id="vid" playsinline muted hidden></video><span id="rt" hidden></span><p id="toast" role="status" hidden></p><span id="now">0:00</span><span id="tot"></span></div><canvas id="all" aria-label="曲全体。触れた場所へ移動"></canvas></div>
+  <div class="wv"><div class="bw"><canvas id="big" aria-label="ドラムの波形"></canvas><canvas id="bst" role="img" aria-label="拍の帯。数字に触れるとそこが1拍目、左右に動かすと拍を全部ずらす" hidden></canvas><button id="scb" aria-pressed="false">SCORE</button><button id="edb" hidden>EDIT</button><video id="vid" playsinline muted hidden></video><span id="rt" hidden></span><p id="toast" role="status" hidden></p><span id="now">0:00</span><span id="tot"></span></div><canvas id="all" aria-label="曲全体。触れた場所へ移動"></canvas></div>
   <div class="play"><button id="top">TOP</button><button id="pp" class="main">PLAY</button><button id="bk">−5 SEC</button></div>
   <div class="pn">
     <div class="tabs" role="tablist"><button id="t0" role="tab" aria-controls="q0">VOLUME</button><button id="t1" role="tab" aria-controls="q1">TEMPO</button><button id="t2" role="tab" aria-controls="q2">METRO</button><button id="t3" role="tab" aria-controls="q3">SECTION</button><button id="t4" role="tab" aria-controls="q4">REC</button></div>
@@ -175,6 +180,10 @@ body:has(#v0:not([hidden])) main{max-width:1000px;padding-block:6px 8px}
       <div class="loop"><button id="sa">FROM</button><button id="am" aria-label="始まりを0.1秒前へ">−</button><button id="ap" aria-label="始まりを0.1秒後へ">＋</button></div>
       <div class="loop"><button id="sb">TO</button><button id="bm" aria-label="終わりを0.1秒前へ">−</button><button id="bp" aria-label="終わりを0.1秒後へ">＋</button></div>
       <button id="lp" aria-pressed="false" style="width:100%;min-height:var(--h)">LOOP OFF</button>
+    </div>
+    <div id="q5" hidden>
+      <div class="eh"><button id="e-" aria-label="前へ">◀</button><b id="ebar"></b><button id="e+" aria-label="次へ">▶</button><button id="eg">16TH</button><button id="eu">UNDO</button><button id="ea">AUTO</button><button id="ex" class="main">DONE</button></div>
+      <div class="eg" id="egr"></div>
     </div>
     <div id="q4" role="tabpanel" hidden>
       <div class="two gp" id="r0"><button id="cam">CAMERA ON</button><button id="flip" disabled>FRONT / BACK</button><button id="mixb" aria-pressed="true">SONG MIX ON</button><button id="rec" class="main" disabled>● REC</button></div>
@@ -249,7 +258,7 @@ async function save(mode,arr,name,n,s){
     if(s&&S===s)toast((s.msg?s.msg+'。':'')+'SAVED');return true;
   }catch(e){for(let k=0;k<=i;k++)db('data','readwrite',o=>o.delete(id+'/'+k)).catch(()=>{});if(s)toast('NOT SAVED (NO SPACE?). YOU CAN STILL PLAY NOW.')}
 }
-let kt;function keep(){clearTimeout(kt);const s=S;if(!s||!s.id)return;const set={A,B,loop,sp:$('sp').value,on:son,key,sec:s.sec,bt:s.bt&&{v:2,per:s.bt.per,at:s.bt.at,c:s.bt.c,sp:s.bt.sp,anchor:s.bt.anchor,sh:s.bt.sh,nn:s.bt.nn,u:s.bt.u,M:s.bt.M,sg:s.bt.sg},nt:s.nt,nv:s.nv,su:s.su};kt=setTimeout(()=>db('songs','readonly',o=>o.get(s.id)).then(x=>x&&db('songs','readwrite',o=>o.put({...x,set}))).catch(()=>{}),400)}
+let kt;function keep(){clearTimeout(kt);const s=S;if(!s||!s.id)return;const set={A,B,loop,sp:$('sp').value,on:son,key,sec:s.sec,bt:s.bt&&{v:2,per:s.bt.per,at:s.bt.at,c:s.bt.c,sp:s.bt.sp,anchor:s.bt.anchor,sh:s.bt.sh,nn:s.bt.nn,u:s.bt.u,M:s.bt.M,sg:s.bt.sg},nt:s.nt,nv:s.nv,ntu:s.ntu,su:s.su};kt=setTimeout(()=>db('songs','readonly',o=>o.get(s.id)).then(x=>x&&db('songs','readwrite',o=>o.put({...x,set}))).catch(()=>{}),400)}
 /* 曲の一覧：探す・フォルダ・名前・並べ替え。EDIT中は曲を選んでまとめて直す */
 let songs=[],ledit=false,lsel=new Set(),lfol=null,lask=null;const okey=x=>x.o??-x.at;
 const upd=(id,f)=>db('songs','readonly',o=>o.get(id)).then(x=>x&&db('songs','readwrite',o=>o.put({...x,...f(x)})));
@@ -420,7 +429,7 @@ function load(L,R,mode,out,st){
   $('song').textContent=title;$('tot').textContent=mmss(S.n/SR);
   $('sp').value=st.set?.sp??100;if(st.set&&st.set.A!=null)A=st.set.A;if(st.set&&st.set.B!=null){B=st.set.B;loop=!!st.set.loop&&A!=null}
   $('stat').textContent=st.saved?'SAVED SONG':''+mmss(S.n/SR)+' SONG / '+st.sec.toFixed(0)+' SEC'+(st.main?' (BACKUP)':'')+(st.cut?' (CUT: TOO LONG)':'');
-  track(dL,dR,st.set&&st.set.bt);if(st.set&&st.set.on!=null)son=!!st.set.on;key=st.set&&st.set.key>=-6&&st.set.key<=6?+st.set.key:0;S.su=st.set&&st.set.su||0;S.nt=st.set&&st.set.nt||null;S.nv=st.set&&st.set.nv||0;let ub=false;if(st.raw){const x=st.raw;if(x.rh&&x.rv===RV&&(!S.nt||S.nv!==RV)){S.nt=x.rh;S.nv=RV}if(x.rb&&x.rb.t.length>7&&!S.bt.u&&!S.bt.nn){useBeats(x.rb);ub=!S.su}else if(x.rb&&!S.bt.u)S.bt.nn=1}segment(ub?undefined:st.set&&st.set.sec);if(rdst){strip_('',0);rdst=false}setTimeout(()=>readSong(),600);
+  track(dL,dR,st.set&&st.set.bt);if(st.set&&st.set.on!=null)son=!!st.set.on;key=st.set&&st.set.key>=-6&&st.set.key<=6?+st.set.key:0;S.su=st.set&&st.set.su||0;S.nt=st.set&&st.set.nt||null;S.nv=st.set&&st.set.nv||0;S.ntu=st.set&&st.set.ntu||0;if(S.ntu)S.nv=RV;let ub=false;if(st.raw){const x=st.raw;if(x.rh&&x.rv===RV&&(!S.nt||S.nv!==RV)){S.nt=x.rh;S.nv=RV}if(x.rb&&x.rb.t.length>7&&!S.bt.u&&!S.bt.nn){useBeats(x.rb);ub=!S.su}else if(x.rb&&!S.bt.u)S.bt.nn=1}segment(ub?undefined:st.set&&st.set.sec);if(rdst){strip_('',0);rdst=false}setTimeout(()=>readSong(),600);
   show(3);tab(0);mui();ui();draw();keep();
 }
 function reset(p){pos=Math.max(0,Math.min(S.n-1,p));natural=pos;tail=null;P=null}
@@ -529,7 +538,7 @@ function makeScore(){const at=S.bt.at,N=at.length,B=[];if(N<3||!S.nt)return S.sc
 // 音符の長さ → [旗の数, 付点, 塗りなし]
 const nval=(g,l)=>{const e8=/8$/.test(S.bt.sg||'');if(g===1)return[0,e8?1:0];if(e8&&g===6)return[[2,0],[1,0],[1,1],[0,0],[0,0],[0,1]][l-1];if(e8&&g===3)return[[1,0],[0,0],[0,1]][l-1];if(g===2)return l===1?[1,0]:[0,0];if(g===4)return[[2,0],[1,0],[1,1],[0,0]][l-1];if(g===3)return l===1?[1,0]:[0,0];return[[2,0],[1,0],[1,1],[0,0],[0,0],[0,0]][l-1]};
 const NY=[3.5,1.5,.5,-.5,0,-1,4.6]; // バスドラ・スネア・タム・ハイハット・ライド・クラッシュの高さ（線の間を1とする）
-function drawScore(p){const[g,w,h]=cv($('big')),ink='#15100c',hot='#e2401c';g.fillStyle='#f6f1e4';g.fillRect(0,0,w,h);const sh=cur===2?34:0,H0=h-sh,rs=Math.max(0,Math.min(36,H0-11.8*8)),U=Math.max(5.5,Math.min(12.5,(H0-rs)/11.8)),y0=rs+(H0-rs-11.8*U)/2+6.1*U,X=stX(p,w),Y=u=>y0+(u-1)*U,at=S.bt.at,mid=w*.3;
+function drawScore(p){const[g,w,h]=cv($('big')),ink='#15100c',hot='#e2401c';g.fillStyle='#f6f1e4';g.fillRect(0,0,w,h);const sh=cur===2&&!ed?34:0,H0=h-sh,rs=Math.max(0,Math.min(36,H0-11.8*8)),U=Math.max(5.5,Math.min(12.5,(H0-rs)/11.8)),y0=rs+(H0-rs-11.8*U)/2+6.1*U,X=stX(p,w),Y=u=>y0+(u-1)*U,at=S.bt.at,mid=w*.3;
   g.fillStyle='#8a8172';for(let i=0;i<5;i++)g.fillRect(0,Math.round(Y(i))-.5,w,1);
   if(!S.nt){g.fillStyle='#f6f1e4e0';g.fillRect(0,Y(.4),w,U*2.6);g.fillStyle=ink;g.font='700 15px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(rdmsg||'GETTING READY…',w/2,Y(1.7));return}
   const sc=S.sc||makeScore();if(!sc.length)return;const i0=(()=>{let a=Math.max(0,idx(p)-Math.ceil(mid/PB)-1);while(a>0&&beatNo(a))a--;return a})(),i1=Math.min(sc.length,idx(p)+Math.ceil(w/PB)+2),lw=Math.max(1.2,U*.13);
@@ -559,10 +568,10 @@ function drawScore(p){const[g,w,h]=cv($('big')),ink='#15100c',hot='#e2401c';g.fi
   g.fillStyle='#e2401c99';g.fillRect(mid-1,0,2,h-sh)}
 function draw(){
   if(!S||$('v3').hidden)return;const p=here();
-  if(cur===2)songPen(p);if(cur===1)tempoPen(p);
+  if(cur===2&&!ed)songPen(p);if(cur===1&&!ed)tempoPen(p);const eb=!(scoreOn&&S.nt)||!!mr;if($('edb').hidden!==eb)$('edb').hidden=eb;if(ed&&(eb||!S.nt))edit(false);if(ed&&on){const i=Math.max(0,idx(p)),h=i-beatNo(i)%2;if(h!==ep)epage(h)}
   secmark();
   $('scb').parentNode.classList.toggle('tight',scoreOn&&!$('big').hidden&&$('big').clientHeight<170);
-  if(!$('big').hidden&&scoreOn){drawScore(p);if(cur===2)drawStrip(p)}else if(!$('big').hidden){
+  if(!$('big').hidden&&scoreOn){drawScore(p);if(cur===2&&!ed)drawStrip(p)}else if(!$('big').hidden){
   const[g,w,h]=cv($('big'));const px=w/(5*SR/S.k),mid=w*.3,c=p/S.k; // 5秒ぶん。中央よりやや左が今の位置
   if(A!=null&&B!=null){g.fillStyle='#7fc4c02e';const a=mid+(A/S.k-c)*px;g.fillRect(a,0,(B-A)/S.k*px,h)}
   const i0=Math.max(0,Math.floor(c-mid/px)),i1=Math.min(S.ed.length,Math.ceil(c+(w-mid)/px));
@@ -753,7 +762,7 @@ let rd=null,rdmsg='',rdskip=new Set();const RV=3;
 const rdRange=id=>IDBKeyRange.bound('rd/'+id+'/','rd/'+id+'/\uffff'),rdClear=id=>db('parts','readwrite',o=>o.delete(rdRange(id))).catch(()=>{});
 const tries=(id,v)=>{let t={};try{t=JSON.parse(localStorage.getItem('rdt')||'{}')}catch{}if(v===undefined)return t[id]||0;if(v)t[id]=v;else delete t[id];try{localStorage.setItem('rdt',JSON.stringify(t))}catch{}};
 // 一覧の曲：まだ譜面がないか
-const wants=x=>{const t=x.set||{},b=t.bt||{};return{b:!b.nn&&!b.u&&!x.rb,h:!(t.nt&&t.nv===RV)&&!(x.rh&&x.rv===RV)}},lacks=x=>{const w=wants(x);return w.b||w.h};
+const wants=x=>{const t=x.set||{},b=t.bt||{};return{b:!b.nn&&!b.u&&!x.rb,h:!t.ntu&&!(t.nt&&t.nv===RV)&&!(x.rh&&x.rv===RV)}},lacks=x=>{const w=wants(x);return w.b||w.h};
 // 結果を、開いていない曲の記録に書き足す（ほかの設定には触らない）
 const rdPut=(id,o)=>{const m=songs.find(x=>x.id===id);if(m)Object.assign(m,o);return db1('songs','readwrite',st=>{const q=st.get(id);q.onsuccess=()=>{if(q.result)st.put({...q.result,...o})};return q}).catch(()=>{})};
 function rdStop(){const j=rd;if(!j)return;rd=null;j.w?.terminate();if(j.id&&j.moved)tries(j.id,0);rdmsg='';rdShow();if(!work){if(!on&&!mon)unmute(false);try{wlock?.release()}catch{}}}
@@ -785,7 +794,7 @@ async function read(j,src){
       if(m.k==='piece'&&j.id){j.moved=1;tries(j.id,0);db('parts','readwrite',o=>o.put(m.v,'rd/'+j.id+'/'+m.key)).catch(()=>{})}
       if(m.k==='run')say('TRANSCRIBING… '+Math.round(m.v*100)+'%',m.v);
       if(m.k==='beats'){if(j.id)rdPut(j.id,{rb:m.b});if(s&&!s.bt.u&&m.b.t.length>7){s.rb=m.b;useBeats(m.b);s.sc=null;if(!s.su)segment();mui();keep();draw()}}
-      if(m.k==='hits'){if(j.id)rdPut(j.id,{rh:m.h,rv:RV});if(s){s.nt=m.h;s.nv=RV;s.sc=null;keep();draw()}}
+      if(m.k==='hits'&&s&&s.ntu){}else if(m.k==='hits'){if(j.id)rdPut(j.id,{rh:m.h,rv:RV});if(s){s.nt=m.h;s.nv=RV;s.sc=null;keep();draw()}}
       if(m.k==='error'){console.warn(m.v);bad('COULD NOT READ DRUMS')}
       if(m.k==='done'){if(j.id){tries(j.id,0);rdClear(j.id)}rdStop();if(s)draw();setTimeout(readNext,500)}}
   }catch(e){if(mine()){rdStop();if(j.id&&!j.s)rdskip.add(j.id);if(j.s){j.s.rdx=1;const s=j.s;setTimeout(()=>{s.rdx=0},20000);if(S===s){rdmsg='NO CONNECTION';draw()}}}}}
@@ -871,6 +880,25 @@ function secLoop(i){A=S.sec[i].t;B=secEnd(i);loop=true;ui();keep()}
 $('sn').innerHTML=SN.map(n=>`<option>${n}</option>`).join('');$('sn').onchange=e=>{secUser();S.sec[secAt(here())].n=e.target.value;secui();keep();draw()};
 const slu=()=>{sloop=sloop&&loop};
 $('s-').onclick=()=>secMove(-1);$('s+').onclick=()=>secMove(1);
+/* EDIT：2拍ずつの表で音符を直す。ハイハットは 閉→開→なし、スネアは 普通→ゴースト→なし */
+let ed=false,ep=0,eg=0,eun=[];const ER=[['CRASH',5],['RIDE',4],['HI-HAT',3],['TOM',2],['SNARE',1],['KICK',0],['PEDAL',6]];
+const eper=i=>(S.bt.at[i+1]??S.bt.at[i]+S.bt.per*441)-S.bt.at[i];
+function eloc(t){const x=t*SR,a=S.bt.at;let i=idx(x);if(i<0)return[0,0];let f=(x-a[i])/eper(i);if(f>.9&&i+1<a.length)return[i+1,Math.max(0,(x-a[i+1])/eper(i+1))];return[i,f]}
+const ecell=(i,r,k)=>S.nt.filter(n=>{if(n[1]!==k)return false;const[b,f]=eloc(n[0]);return b===i&&Math.min(eg-1,Math.round(f*eg))===r});
+function eauto(){const sc=S.sc||makeScore();let t=0,q=0;for(let i=ep;i<ep+2&&i<sc.length;i++){if(sc[i].g===3||sc[i].g===6)t++;else if(sc[i].g>1)q++}return t>q?3:4}
+function edraw(){if(!ed)return;const a=S.bt.at,box=$('egr');let bar=0;for(let i=0;i<=ep;i++)if(!beatNo(i))bar++;$('ebar').textContent='BAR '+Math.max(1,bar)+(innerWidth<361?':':' · ')+(beatNo(ep)+1)+(ep+1<a.length?'–'+(beatNo(ep+1)+1):'');$('eg').textContent=eg===4?'16TH':'TRIPLET';$('eu').disabled=!eun.length;$('e-').disabled=ep<=0;$('e+').disabled=ep+2>=a.length;
+  box.textContent='';box.style.gridTemplateColumns='50px repeat('+eg*2+',minmax(0,1fr))';const add=(t,x)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;box.append(e);return e};
+  add('span','');for(let c=0;c<eg*2;c++)add('i',c%eg?'':ep+(c/eg)<a.length?beatNo(ep+c/eg)+1:'');
+  for(const[n,k]of ER){add('span',n);for(let c=0;c<eg*2;c++){const i=ep+Math.floor(c/eg),r=c%eg,b=add('button');if(!r)b.className='b';if(i>=a.length){b.disabled=true;continue}const q=ecell(i,r,k)[0];if(q){b.classList.add('on');b.textContent=k===3?(q[4]?'○':'×'):k===1?(q[2]<.33?'( )':'●'):k===5?'>':k===4?'◇':k===6?'×':'●'}b.setAttribute('aria-label',n+' '+(beatNo(i)+1)+'-'+(r+1));b.onclick=()=>etap(i,r,k)}}}
+function etap(i,r,k){const q=ecell(i,r,k),o=q[0],t=+((S.bt.at[i]+eper(i)*r/eg)/SR+.001).toFixed(3);eun.push(S.nt);if(eun.length>50)eun.shift();let l=S.nt.filter(n=>!q.includes(n)),nw=null;
+  if(!o)nw=k===3?[t,3,.6,1]:[t,k,.7,1];else if(k===3&&!o[4])nw=[t,3,.6,1,1];else if(k===1&&o[2]>=.33)nw=[t,1,.2,1];
+  if(nw){l=l.concat([nw]);l.sort((a,b)=>a[0]-b[0])}S.nt=l;S.ntu=1;S.nv=RV;S.sc=null;keep();edraw();draw()}
+function epage(i,sk1){ep=Math.max(0,Math.min(S.bt.at.length-1,i));eg=eauto();if(sk1)seek(S.bt.at[ep]);edraw()}
+function edit(v){if(v&&(!S||!S.nt||mr))return;ed=v;$('v3').classList.toggle('editing',v);$('q5').hidden=!v;if(v){if(on)stop();eun=[];const i=Math.max(0,idx(here()));epage(i-beatNo(i)%2,true)}else draw()}
+$('edb').onclick=()=>edit(!ed);$('ex').onclick=()=>edit(false);$('e-').onclick=()=>{if(on)stop();epage(ep-2,true)};$('e+').onclick=()=>{if(on)stop();epage(ep+2,true)};$('eg').onclick=()=>{eg=eg===4?3:4;edraw()};
+$('eu').onclick=()=>{if(!eun.length)return;S.nt=eun.pop();S.sc=null;keep();edraw();draw()};
+/* AUTO：直した分を捨てて、自動の譜面に戻す */
+$('ea').onclick=async()=>{const b=$('ea');if(!b.dataset.y){b.dataset.y=1;b.textContent='SURE?';setTimeout(()=>{delete b.dataset.y;b.textContent='AUTO'},3500);return}delete b.dataset.y;b.textContent='AUTO';const s=S,x=s.id&&await db('songs','readonly',o=>o.get(s.id)).catch(()=>0);if(S!==s)return;s.ntu=0;eun=[];s.sc=null;if(x&&x.rh&&x.rv===RV){s.nt=x.rh;s.nv=RV;edraw()}else{edit(false);s.nt=null;s.nv=0;s.rdx=0;readSong()}keep();draw()};
 /* 録画：カメラとマイクに、曲の音も混ぜて1本の動画にする */
 let cs=null,face='user',mr=null,mixOn=true,sync=100,rb=null,rn=null,rt0=0,rurl='';try{const v=localStorage.getItem('sync');if(v!=null&&v!==''&&+v>=0&&+v<=400)sync=+v}catch{}
 const ru=()=>{$('cam').textContent=cs?'CAMERA OFF':'CAMERA ON';$('flip').disabled=!cs||!!mr;$('rec').disabled=!cs;$('cam').disabled=!!mr;$('mixb').disabled=!!mr;$('rec').textContent=mr?'■ STOP REC':'● REC';$('mixb').textContent='SONG MIX '+(mixOn?'ON':'OFF');$('mixb').setAttribute('aria-pressed',mixOn);$('osy').textContent=sync+'ms';$('sy').value=sync;fill($('sy'));$('r0').hidden=!!rb;$('r1').hidden=!rb;$('rt').hidden=!mr;$('vid').hidden=cur!==4||!(cs||rb);$('big').hidden=!$('vid').hidden};
@@ -897,7 +925,7 @@ ru();
 $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f){try{await open(await f.arrayBuffer(),f.name.replace(/\.[^.]+$/,''))}catch{fail('COULD NOT OPEN THE FILE. TRY AGAIN.')}}};
 $('bgb').onclick=()=>{bgd=true;show(0);strip_('「'+bgt+'」 SEPARATING…',0)};
 $('short').onclick=()=>run(30);$('full').onclick=()=>run(1200);
-const again=()=>{if(rb&&!confirmTab())return;if(mr)recStop();stop();if(rb)recDrop();camOff();if(rd&&rd.s&&!rd.id&&!rd.s.id)rdStop();else if(rd&&rd.s){rd.id=rd.id||rd.s.id;rd.s=null}rdmsg='';S=null;setTimeout(rdShow);fail('');return show(0),true};library();$('b1').onclick=again;$('b3').onclick=()=>{again()&&songsPage()};
+const again=()=>{if(rb&&!confirmTab())return;if(mr)recStop();stop();if(rb)recDrop();camOff();if(ed)edit(false);if(rd&&rd.s&&!rd.id&&!rd.s.id)rdStop();else if(rd&&rd.s){rd.id=rd.id||rd.s.id;rd.s=null}rdmsg='';S=null;setTimeout(rdShow);fail('');return show(0),true};library();$('b1').onclick=again;$('b3').onclick=()=>{again()&&songsPage()};
 $('pp').onclick=()=>on?stop():start(true);$('top').onclick=()=>seek(loop&&A!=null?A:0);$('bk').onclick=()=>seek(here()-5*SR);
 function tab(n){if(mr)return;if(cur===4&&n!==4){camOff();if(rb){if(!confirmTab(n))return;recDrop()}}cur=n;for(let i=0;i<5;i++){$('q'+i).hidden=i!==n;$('t'+i).setAttribute('aria-selected',i===n)}$('bst').hidden=n!==2;ru();sk=-1;secmark();draw()}
 let askT=0;function confirmTab(){if(Date.now()-askT<5000){askT=0;return true}askT=Date.now();toast('VIDEO NOT SAVED. TAP AGAIN TO DISCARD.');return false}
@@ -926,7 +954,7 @@ $('stx').onclick=()=>{const b=$('stx');if(b.dataset.y){delete b.dataset.y;b.text
 document.addEventListener('pointerdown',()=>{if((work||rd)&&!call&&hush.paused)unmute(true)},{passive:true});
 resume();
 mui();
-const VER=21;$('ver').textContent='v'+VER;let vnew=0;
+const VER=22;$('ver').textContent='v'+VER;let vnew=0;
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
 /* 新しい版が出ていたら、練習や読み込みの邪魔にならないとき（トップか曲選び）に開き直す */
 const vgo=()=>{if(!vnew||on||mon||busy||opening||mr||rb||ledit||($('v0').hidden&&$('v5').hidden))return;try{if(sessionStorage.getItem('v')===String(vnew))return;sessionStorage.setItem('v',vnew)}catch{return}location.reload()};
