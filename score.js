@@ -1,5 +1,5 @@
 // 曲を聴いて、拍・小節の頭と、ドラムの打った所を見つける（裏側＝Workerで動く）
-// 拍：Beat This! small0（CPJKU, MIT）　打音：自作（adt/model.py）
+// 拍：Beat This! final0（CPJKU, MIT）　打音：自作（adt/model.py）
 import * as ort from './ort17.js';
 const post=(k,o)=>postMessage({k,...o});
 let have={};const step=async(key,f)=>{if(have[key])return have[key];const r=await f(),v={};for(const k in r)v[k]=new Float32Array(r[k].data);post('piece',{key,v});return v};
@@ -23,10 +23,27 @@ async function beats(s,L,R,on){
   const n=Math.ceil(L.length/2),x=new Float32Array(n);for(let i=0;i<n;i++){let v=0;for(let j=0;j<K;j++){const q=2*i+j-31;if(q>=0&&q<L.length)v+=(L[q]+R[q])*h[j]}x[i]=v/65536}
   const{o,T}=mel(x,1024,441,bank(SL,22050,1024,128,30,11000,false),1,1/32,true);for(let i=0;i<o.length;i++)o[i]=Math.log1p(1000*o[i]);
   const C=1500,B=6,b=new Float32Array(T).fill(-1000),d=new Float32Array(T).fill(-1000),st=[];for(let p=-B;p<T-B;p+=C-2*B)st.push(p);if(T>C-2*B)st[st.length-1]=T-(C-B);
-  for(let q=st.length-1;q>=0;q--){const p=st[q],z=new Float32Array(C*128);for(let t=0;t<C;t++){const u=p+t;if(u>=0&&u<T)z.set(o.subarray(u*128,u*128+128),t*128)}const r=await step('b'+q,()=>s.run({x:new ort.Tensor('float32',z,[1,C,128])})),rb=r.b,rd=r.d;for(let t=B;t<C-B;t++){const u=p+t;if(u>=0&&u<T){b[u]=rb[t];d[u]=rd[t]}}on((st.length-q)/st.length)}
-  const pk=a=>{const r=[];for(let i=0;i<T;i++){if(a[i]<=0)continue;let m=true;for(let k=-3;k<=3;k++)if(a[i+k]>a[i]){m=false;break}if(m){if(r.length&&i-r[r.length-1]<=1)r[r.length-1]=(r[r.length-1]+i)/2;else r.push(i)}}return r},pb=pk(b),pd=pk(d),db=new Set();
-  for(const v of pd){let k=0;pb.forEach((u,i)=>{if(Math.abs(u-v)<Math.abs(pb[k]-v))k=i});if(pb.length)db.add(k)}
-  return{t:pb.map(v=>v*.02),d:pb.map((v,i)=>db.has(i)?+Math.min(9,d[Math.round(v)]).toFixed(2):0)}}
+  for(let q=st.length-1;q>=0;q--){const p=st[q],z=new Float32Array(C*128);for(let t=0;t<C;t++){const u=p+t;if(u>=0&&u<T)z.set(o.subarray(u*128,u*128+128),t*128)}const r=await step('B'+q,()=>s.run({x:new ort.Tensor('float32',z,[1,C,128])})),rb=r.b,rd=r.d;for(let t=B;t<C-B;t++){const u=p+t;if(u>=0&&u<T){b[u]=rb[t];d[u]=rd[t]}}on((st.length-q)/st.length)}
+  let q=follow(b);const near=i=>{let m=-9;for(let k=-2;k<3;k++)if(i+k>=0&&i+k<T)m=Math.max(m,d[i+k]);return m};let B0=bars(q,q.map(near));
+  // 2拍ずつの頭がはっきり出る遅い拍＝本当は倍の速さ（速いジャズなど）。間に拍を足して4拍子にする
+  if(B0.M===2){const g=q.slice(1).map((x,i)=>x-q[i]).sort((x,y)=>x-y)[q.length>>1];if(g>=22){const r=[];q.forEach((x,i)=>{r.push(x);if(i+1<q.length)r.push((x+q[i+1])/2)});B0={M:4,r:B0.r.map(x=>x*2)};q=r}}
+  const hs=new Set(B0.r),fine=i=>{const k=Math.round(i),a=b[k-1],c=b[k+1],m=b[k];return i===k&&m>a&&m>c&&m>-2?k+.5*(a-c)/(a-2*m+c):i};
+  return{t:q.map(v=>+(fine(v)*.02).toFixed(3)),d:q.map(v=>{const m=near(Math.round(v));return m>0?+Math.min(9,m).toFixed(2):0}),h:q.map((_,i)=>hs.has(i)?1:0),M:B0.M}}
+// 拍AIの出力から、速さが急に飛ばない1本の拍の並びを選ぶ（ビタビ法）
+function follow(b,o={lam:90,w:.5,bn:1,pr:.3}){const F=50,n=b.length,lam=o.lam??60,lo=o.lo??11,hi=o.hi??60,K=hi-lo+1,sg=x=>1/(1+Math.exp(-x)),eps=1e-3;
+  const on=new Float32Array(n),off=new Float32Array(n);for(let i=0;i<n;i++){const p=Math.max(eps,Math.min(1-eps,sg(b[i])));on[i]=Math.log(p);off[i]=Math.log(1-p)}
+  // cs：拍でないコマの合計
+  const cs=new Float64Array(n+1);for(let i=0;i<n;i++)cs[i+1]=cs[i]+off[i]*(o.w??.35);
+  // S[t][k]：コマtに拍があり、直前の間隔が k のときの最良点
+  const S=new Float32Array(n*K).fill(-1e9),bk=new Uint8Array(n*K),T=[];for(let k=0;k<K;k++){T.push(new Float32Array(K));for(let j=0;j<K;j++)T[k][j]=-lam*Math.abs(Math.log((k+lo)/(j+lo)))-(o.pr??0)*Math.log((k+lo)/25)**2}
+  for(let t=0;t<n;t++)for(let k=0;k<K;k++){const p=t-(k+lo);let v,a=255;if(p<0){v=cs[t]-0}else{v=-1e9;for(let j=Math.max(0,k-6);j<=Math.min(K-1,k+6);j++){const z=S[p*K+j]+T[k][j];if(z>v){v=z;a=j}}if(o.jump){let m=-1e9,q=0;for(let j=0;j<K;j++)if(S[p*K+j]>m){m=S[p*K+j];q=j}if(m-o.jump>v){v=m-o.jump;a=q}}v+=cs[t]-cs[p+1]}S[t*K+k]=v+on[t]+(o.bn??0);bk[t*K+k]=a}
+  let bv=-1e9,bt=0,q=0;for(let t=Math.max(0,n-hi);t<n;t++)for(let k=0;k<K;k++){const v=S[t*K+k]+cs[n]-cs[t+1];if(v>bv){bv=v;bt=t;q=k}}
+  const r=[];while(bt>=0){r.push(bt);const a=bk[bt*K+q],p=bt-(q+lo);if(a===255||p<0)break;bt=p;q=a}r.reverse();return r}
+// 拍の並びと頭の確からしさ → 小節の頭。拍子は1つを土台に、たまの余り・不足だけ許す
+function bars(t,dl,o={p:16,b:3,c:9,t:.15,t2:1}){const n=t.length,cl=x=>Math.max(-(o.c??5),Math.min(o.c??5,x)),g=dl.map(x=>cl(x+(o.b??1))),P=o.p??9,one=M=>{const S=new Float64Array(n+8).fill(-1e9),bk=new Int32Array(n+8).fill(-1);for(let i=0;i<Math.min(M,n);i++)S[i]=g[i];
+    for(let i=0;i<n;i++)for(let L=1;L<=7;L++){const e=i+L;if(e>n+6)break;let v=S[i];for(let k=1;k<L&&i+k<n;k++)v-=.25*Math.max(0,g[i+k]);if(L!==M)v-=P+(L<2?4:0);if(e<n)v+=g[e];if(v>S[e]){S[e]=v;bk[e]=i}}
+    let e=n;for(let k=n;k<n+Math.min(M,7);k++)if(S[k]>S[e])e=k;const r=[];let i=bk[e];while(i>=0){r.push(i);i=bk[i]}return{s:S[e]/n*(1),r:r.reverse(),M}};
+  const c=[4,3,2].map(one);c[1].s-=(o.t??.15);c[2].s-=(o.t2??.5);c.sort((a,b)=>b.s-a.s);return c[0]}
 /* 打音。分けたドラムと曲全体の2枚を重ねて、1回で8種類を読む */
 let ver='';const stamp=b=>{const u=new Uint8Array(b);let h=u.length;for(let i=0;i<u.length;i+=61)h=(h*31+u[i])>>>0;return h.toString(36)};
 async function hits(s,dL,dR,L,R,on,bt){
