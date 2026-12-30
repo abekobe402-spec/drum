@@ -10,3 +10,6 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 Metronome voice: generated with Kokoro-82M v0.19 (Apache License 2.0). https://huggingface.co/hexgrad/Kokoro-82M
 
 Metronome sounds: mechanical metronome recording by Joseph SARDIN - BigSoundBank.com (CC0). Cowbell, claves, woodblock, snare rim and bell from the Versilian Community Sample Library (CC0 1.0). https://github.com/sgossner/VCSL
+
+Beat tracking: Beat This! small0 by Francesco Foscarin, Jan Schlueter, Gerhard Widmer (CPJKU), MIT License. https://github.com/CPJKU/beat_this
+Drum transcription: Onsets and Frames, E-GMD checkpoint by Magenta (Google), Apache License 2.0. https://github.com/magenta/magenta
