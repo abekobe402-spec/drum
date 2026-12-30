@@ -1,5 +1,5 @@
 // 曲を聴いて、拍・小節の頭と、ドラムの打った所を見つける（裏側＝Workerで動く）
-// 拍：Beat This! small0（CPJKU, MIT）　打音：Onsets and Frames E-GMD（Magenta, Apache-2.0）
+// 拍：Beat This! small0（CPJKU, MIT）　打音：自作（adt/model.py）
 import * as ort from './ort17.js';
 const post=(k,o)=>postMessage({k,...o});
 let have={};const step=async(key,f)=>{if(have[key])return have[key];const r=await f(),v={};for(const k in r)v[k]=new Float32Array(r[k].data);post('piece',{key,v});return v};
@@ -27,46 +27,51 @@ async function beats(s,L,R,on){
   const pk=a=>{const r=[];for(let i=0;i<T;i++){if(a[i]<=0)continue;let m=true;for(let k=-3;k<=3;k++)if(a[i+k]>a[i]){m=false;break}if(m){if(r.length&&i-r[r.length-1]<=1)r[r.length-1]=(r[r.length-1]+i)/2;else r.push(i)}}return r},pb=pk(b),pd=pk(d),db=new Set();
   for(const v of pd){let k=0;pb.forEach((u,i)=>{if(Math.abs(u-v)<Math.abs(pb[k]-v))k=i});if(pb.length)db.add(k)}
   return{t:pb.map(v=>v*.02),d:pb.map((v,i)=>db.has(i)?+Math.min(9,d[Math.round(v)]).toFixed(2):0)}}
-/* 打音。y1：分けたドラム、y2：曲全体 */
+/* 打音。分けたドラムと曲全体の2枚を重ねて、1回で8種類を読む */
+let ver='';const stamp=b=>{const u=new Uint8Array(b);let h=u.length;for(let i=0;i<u.length;i+=61)h=(h*31+u[i])>>>0;return h.toString(36)};
 async function hits(s,dL,dR,L,R,on,bt){
-  const bk=bank(HT,44100,2048,250,30,22050,true),run1=async(A,B,f,tag)=>{const n=A.length,x=new Float32Array(n);for(let i=0;i<n;i++)x[i]=(A[i]+B[i])/65536;
+  const bk=bank(HT,44100,2048,250,30,22050,true),img=(A,B)=>{const n=A.length,x=new Float32Array(n);for(let i=0;i<n;i++)x[i]=(A[i]+B[i])/65536;
       // 大きい所の強さをそろえる
-      const e=new Float32Array(Math.ceil(n/16));let j=0;for(let i=0;i<n;i+=16)e[j++]=x[i]*x[i];const so=e.slice().sort();let m=0;const q=Math.floor(so.length/10);for(let i=so.length-q;i<so.length;i++)m+=so[i];const g=.1/(Math.sqrt(m/Math.max(1,q))+1e-6);for(let i=0;i<n;i++)x[i]*=g;
-      const{o,T}=mel(x,2048,512,bk,2,1,false);let mx=-200;for(let i=0;i<o.length;i++){o[i]=10*Math.log10(Math.max(1e-10,o[i]));if(o[i]>mx)mx=o[i]}for(let i=0;i<o.length;i++)if(o[i]<mx-80)o[i]=mx-80;
-      const P=new Float32Array(T*8),V=new Float32Array(T*8),C=1000,Q=60;for(let p=0;p<T;p+=C-2*Q){const a=Math.max(0,p-Q),z=Math.min(T,a+C),r=await step(tag+p,()=>s.run({x:new ort.Tensor('float32',o.slice(a*250,z*250),[1,z-a,250])}));for(let t=p;t<Math.min(T,z===T?T:z-Q);t++)for(let c=0;c<8;c++){P[t*8+c]=r.on[(t-a)*8+c];V[t*8+c]=r.vel[(t-a)*8+c]}f(Math.min(1,z/T));if(z===T)break}
-      return{P,V,T}};
-  const a=await run1(dL,dR,v=>on(v/2),'h'),b=await run1(L,R,v=>on(.5+v/2),'m'),T=a.T,P=a.P,V=a.V,H0=new Float32Array(T);for(let t=0;t<T;t++)H0[t]=P[t*8+3];for(let i=0;i<P.length;i++){P[i]=P[i]*.7+(b.P[i]||0)*.3;V[i]=V[i]*.7+(b.V[i]||0)*.3}
-  for(let t=0;t<T;t++)P[t*8+4]=Math.max(P[t*8+4],P[t*8+5]);
-  const pk=(c,th)=>{const r=[];for(let i=0;i<T;i++){const v=P[i*8+c];if(v<=th)continue;let m=true;for(let k=-3;k<=3;k++)if(i+k>=0&&i+k<T&&P[(i+k)*8+c]>v){m=false;break}if(m&&(!r.length||i-r[r.length-1]>3))r.push(i)}return r},top=(c,i)=>{let m=0;for(let k=-3;k<=3;k++)if(i+k>=0&&i+k<T)m=Math.max(m,P[(i+k)*8+c]);return m};
-  let pd=[],hh=pk(3,.28),rd=pk(4,.16);const sh=hh.reduce((q,i)=>q+top(3,i),0),sr=rd.reduce((q,i)=>q+top(4,i),0);
-  if(sr/(sh+sr+1e-6)<.4){hh=hats(H0,T,bt);rd=[]}else{rd=rd.filter(i=>top(4,i)>.5*top(3,i));pd=hh.filter(i=>rd.some(j=>Math.abs(i-j)<=3));hh=hh.filter(i=>!rd.some(j=>Math.abs(i-j)<=3))}
-  const o=[],put=(l,k,c)=>l.forEach(i=>o.push([+(i*512/44100).toFixed(3),k,+Math.max(0,Math.min(1,V[i*8+c])).toFixed(2),+P[i*8+c].toFixed(2)]));
-  put(pk(0,.28),0,0);put(pk(1,.28),1,1);put(pk(2,.56),2,2);put(hh,3,3);put(rd,4,4);put(crash(P,T,pk,top,dL,dR),5,6);put(pd,6,3);o.sort((x,y)=>x[0]-y[0]);
-  // クラッシュと同時のハイハット・ライドは、クラッシュにまとめる
-  const cr=o.filter(q=>q[1]===5).map(q=>q[0]),r=o.filter(q=>!((q[1]===3||q[1]===4)&&cr.some(t=>Math.abs(t-q[0])<.05)));openHat(r,dL,dR);
-  // ライドで刻んでいる間のハイハットは、足で踏んだ音とみなす（6番）
-  const rt=r.filter(q=>q[1]===4).map(q=>q[0]);for(const q of r)if(q[1]===3&&!q[4]&&rt.filter(t=>Math.abs(t-q[0])<1).length>1)q[1]=6;return r}
-/* ハイハット：まわりの刻み（前後の半拍・1拍・1小節）と見比べて、弱い音は拾い、流れに合わない音は捨てる。8分の流れの中の抜けは埋める */
+      const e=new Float32Array(Math.ceil(n/16));let j=0;for(let i=0;i<n;i+=16)e[j++]=x[i]*x[i];e.sort();let m=0;const q=Math.max(1,Math.ceil(e.length/10));for(let i=e.length-q;i<e.length;i++)m+=e[i];const g=.1/(Math.sqrt(m/q)+1e-6);for(let i=0;i<n;i++)x[i]*=g;
+      const{o,T}=mel(x,2048,512,bk,2,1,false);let mx=-200;for(let i=0;i<o.length;i++){o[i]=10*Math.log10(Math.max(1e-10,o[i]));if(o[i]>mx)mx=o[i]}
+      // 学習のときと同じ256段階にして、記憶を4分の1に
+      const u=new Uint8Array(o.length);for(let i=0;i<o.length;i++)u[i]=Math.max(0,(o[i]-mx+80)*3.1875);return{u,mx,T}};
+  const a=img(dL,dR);on(.08);const b=img(L,R);on(.16);const T=Math.min(a.T,b.T),P=new Float32Array(T*8),V=new Float32Array(T*8),C=1000,Q=60;
+  for(let p=0;p<T;p+=C-2*Q){const f=Math.max(0,p-Q),z=Math.min(T,f+C),N=z-f,r=await step('k'+ver+'_'+p,()=>{const x=new Float32Array(2*N*250);[a,b].forEach((m,c)=>{for(let i=0,j=f*250,k=c*N*250;i<N*250;i++)x[k+i]=m.u[j+i]/3.1875+m.mx-80});return s.run({x:new ort.Tensor('float32',x,[1,2,N,250])})});
+    for(let t=p;t<(z===T?T:z-Q);t++)for(let c=0;c<8;c++){P[t*8+c]=r.on[(t-f)*8+c];V[t*8+c]=r.vel[(t-f)*8+c]}on(.16+.84*z/T);if(z===T)break}
+  return notes(P,V,T,bt,high(dL,dR))}
+/*NOTES*/
+// 種類ごとの「打った」とみなす確からしさ。V0〜V7は、これより弱い音を捨てる境目（ほかの楽器の音をタムとまちがえるのを防ぐ）。ここだけ直せばよい（tune.js が書き換える）
+const TH={KD:.55,SD:.7,TT:.65,HH:.4,OP:.65,FT:.75,RD:.12,CR:.85,CL:.5,CS:-8,OS:-7,RN:7,RS:.7,FN:4,flow:1,V0:.3,V1:0,V2:.9,V6:.4,V7:.7};
+/* 確からしさ → 音符 [秒, 種類, 強さ, 確率, 開なら1] */
+function notes(P,V,T,bt,hz,H=TH){
+  const col=f=>{const x=new Float32Array(T);for(let t=0;t<T;t++)x[t]=f(t*8);return x},K=c=>col(i=>P[i+c]),pk=(X,th)=>{const r=[];for(let i=0;i<T;i++){const v=X[i];if(v<=th)continue;let m=true;for(let k=-3;k<=3;k++)if(i+k>=0&&i+k<T&&X[i+k]>v){m=false;break}if(m&&(!r.length||i-r[r.length-1]>3))r.push(i)}return r},
+    top=(c,i)=>{let m=0;for(let k=-3;k<=3;k++)if(i+k>=0&&i+k<T)m=Math.max(m,P[(i+k)*8+c]);return m},ps=(c,th)=>pk(K(c),th).filter(i=>V[i*8+c]>=(H['V'+c]||0)),near=(l,i,w=4)=>l.some(j=>Math.abs(i-j)<=w),cnt=(l,i,w)=>l.filter(j=>j!==i&&Math.abs(i-j)<=w).length,
+    sus=(i,x,y)=>{const t=i*512/44100;return hz.lev(t,x,y)-hz.pk(t)}; // 叩いた瞬間とくらべた、あとの響き（6kHzより上、dB）
+  // クラッシュ：確からしさが低めでも長く響いていれば採る。ライド：続けて刻んでいる所だけ
+  const cr=ps(7,Math.min(H.CL,H.CR)).filter(i=>top(7,i)>H.CR||sus(i,.25,.3)>H.CS),r0=ps(6,H.RD),rd=r0.filter(i=>!near(cr,i)&&cnt(r0,i,172)>=H.RN),o=[],put=(l,k,c,op)=>l.forEach(i=>{const q=[+(i*512/44100).toFixed(3),k,+Math.max(0,Math.min(1,V[i*8+c])).toFixed(2),+top(c,i).toFixed(2)];if(op)q[4]=1;o.push(q)});
+  // 手のハイハット（閉・開）は1本の流れとして拾い、そのあと開け閉めを決める
+  const X=col(i=>Math.min(1,Math.max(P[i+3]/H.HH,P[i+4]/H.OP)*.28)),hh=(H.flow&&bt&&bt.length>8?hats(X,T,bt):pk(X,.28)).filter(i=>!near(cr,i)&&!(near(rd,i)&&top(6,i)/H.RD>Math.max(top(3,i)/H.HH,top(4,i)/H.OP)));
+  const op=hh.filter(i=>top(4,i)>H.OP&&top(4,i)/H.OP>top(3,i)/H.HH&&sus(i,.09,.12)>H.OS),ft=pk(K(5),H.FT),f2=ft.filter(i=>!near(hh,i)||top(5,i)/H.FT>Math.max(top(3,i)/H.HH,top(4,i)/H.OP)),h2=hh.filter(i=>!near(f2,i));
+  put(ps(0,H.KD),0,0);put(ps(1,H.SD),1,1);put(ps(2,H.TT),2,2);put(h2.filter(i=>!op.includes(i)),3,3);put(h2.filter(i=>op.includes(i)),3,4,1);put(rd.filter(i=>!near(h2,i)),4,6);put(cr,5,7);put(f2,6,5);
+  o.sort((x,y)=>x[0]-y[0]);
+  // まわり（前後3秒）の流れと合わせる：少しだけ混じったライドはハイハットに、ぽつんと出た足のハイハットは捨てる
+  const W=o.filter(q=>q[1]===4||q[1]===3).map(q=>[q[0],q[1]]),F=o.filter(q=>q[1]===6).map(q=>q[0]);
+  return o.filter(q=>{if(q[1]===4&&H.RS){let r=0,n=0;for(const[t,k]of W)if(Math.abs(t-q[0])<3){n++;if(k===4)r++}if(r/n<H.RS)q[1]=3}else if(q[1]===6&&H.FN&&F.filter(t=>Math.abs(t-q[0])<4).length<=H.FN)return false;return true})}
+/* ハイハット：まわりの刻み（前後の半拍・1拍・1小節）と見比べて、弱い音は拾い、流れに合わない音は捨てる */
 function hats(X,T,b){const hop=512/44100,c=[];for(let i=0;i<T;i++){const v=X[i];if(v<=.03)continue;let m=true;for(let k=-3;k<=3;k++)if(i+k>=0&&i+k<T&&X[i+k]>v){m=false;break}if(m&&(!c.length||i-c[c.length-1]>3))c.push(i)}
   if(!b||b.length<9)return c.filter(i=>X[i]>.28);
   const d=b.slice(1).map((x,i)=>x-b[i]).sort((x,y)=>x-y),md=d[d.length>>1],N=b.length-1,f=t=>{if(t<=b[0])return(t-b[0])/md;if(t>=b[N])return N+(t-b[N])/md;let l=0,h=N;while(h-l>1){const m=l+h>>1;b[m]<=t?l=m:h=m}return l+(t-b[l])/(b[h]-b[l])},g=x=>x<0?b[0]+x*md:x>=N?b[N]+(x-N)*md:(i=>b[i]+(b[i+1]-b[i])*(x-i))(Math.floor(x)),
     at=(t,w)=>{const i=Math.round(t/hop);let m=0;for(let k=-w;k<=w;k++)if(i+k>=0&&i+k<T)m=Math.max(m,X[i+k]);return m};
   const o=c.filter(i=>{const x=f(i*hop);let m=0,n=0;for(const s of[-8,-4,-2,-1,-.5,.5,1,2,4,8]){const t=g(x+s);if(t<0||t>=T*hop)continue;m+=Math.log(Math.max(.02,Math.min(.5,at(t,2))));n++}return Math.log(X[i])+(n?1.5*(m/n-Math.log(.2)):0)>Math.log(.11)});
-  const h=o.map(i=>f(i*hop)),near=(x,w)=>{let l=0,r=h.length;while(l<r){const m=l+r>>1;h[m]<x-w?l=m+1:r=m}return l<h.length&&h[l]<x+w},ad=[];
-  for(let x=0;x<N;x+=.5){if(near(x,.15))continue;let k=0,n=0;for(const s of[-4,-2,-1,-.5,.5,1,2,4])if(x+s>=0&&x+s<=N){n++;if(near(x+s,.12))k++}if(n&&k/n>=.7&&at(g(x),2)>=.03)ad.push(Math.round(g(x)/hop))}
-  return o.concat(ad).filter(i=>i>=0&&i<T).sort((x,y)=>x-y)}
+  return o}
 /* 6kHzより上の強さ（10msごと、dB） */
 let hiC=null;function high(L,R){if(hiC)return hiC;const bq=(f,Q)=>{const w=2*Math.PI*f/44100,c=Math.cos(w),a=Math.sin(w)/2/Q,g=1+a;return[(1+c)/2/g,-(1+c)/g,(1+c)/2/g,-2*c/g,(1-a)/g,0,0]},st=(q,x)=>{const y=q[0]*x+q[5];q[5]=q[1]*x-q[3]*y+q[6];q[6]=q[2]*x-q[4]*y;return y},a=bq(6000,.5412),b=bq(6000,1.3066),m=Math.floor(L.length/441),e=new Float32Array(m);
   for(let i=0;i<m;i++){let v=0;for(let j=i*441,z=j+441;j<z;j++){const y=st(b,st(a,(L[j]+R[j])/65536));v+=y*y}e[i]=20*Math.log10(Math.sqrt(v/441)+1e-6)}
   const ref=e.slice().sort()[Math.floor(m*.95)]||0,pk=t=>{const k=Math.round(t*100);let v=-120;for(let j=Math.max(0,k-2);j<k+4&&j<m;j++)v=Math.max(v,e[j]);return v},lev=(t,x,y)=>{const i=Math.round((t+x)*100),j=Math.round((t+y)*100);if(j>=m)return-100;let v=0;for(let k=i;k<j;k++)v+=e[k];return v/(j-i)};return hiC={ref,pk,lev}}
-/* クラッシュ：確からしさが低めでも、長く響いていれば採る */
-function crash(P,T,pk,top,L,R){const h=high(L,R),o=[];for(const i of pk(6,.015)){const t=i*512/44100,c=top(6,i),p=h.pk(t);if((c>.14||c>.035&&h.lev(t,.25,.3)-p>-8&&h.lev(t,.4,.5)-p>-12&&p-h.ref>-15&&c>.15*top(3,i))&&(!o.length||i-o[o.length-1]>10))o.push(i)}return o}
-/* ハイハットの開け閉め：強く叩いて、すぐには消えず、その曲のふだんのハイハットより長く響くものだけを「開」にする */
-function openHat(o,L,R){const h=high(L,R),l=[];for(const q of o){if(q[1]!==3)continue;let g=9;for(const u of o)if(u[1]<4&&u[1]!==2){const d=u[0]-q[0];if(d>.045&&d<g)g=d}if(g<=.1)continue;const p=h.pk(q[0]);l.push([q,g,p-h.ref,h.lev(q[0],.09,.12)-p,h.lev(q[0],.16,.19)-p])}
-  if(!l.length)return;const m=l.map(x=>x[3]).sort((x,y)=>x-y)[l.length>>1];for(const[q,g,v,a,b]of l)if(v>-3&&a>-7&&a>m&&(g<.2||b>-13))q[4]=1}
 onmessage=async e=>{const d=e.data;have=d.have||{};try{
   let b=null,h=null;const nb=d.beat?.5:0;
   if(d.beat){const s=await open1(d.wasm.slice(0),d.beat);b=await beats(s,d.L,d.R,v=>post('run',{v:v*(d.hits?.6:1)}));try{await s.release()}catch{}post('beats',{b})}
-  if(d.hits){const s=await open1(d.wasm.slice(0),d.hits);h=await hits(s,d.dL,d.dR,d.L,d.R,v=>post('run',{v:d.beat?.6+v*.4:v}),b?b.t:d.bt);post('hits',{h})}
+  if(d.hits){ver=stamp(d.hits);const s=await open1(d.wasm.slice(0),d.hits);h=await hits(s,d.dL,d.dR,d.L,d.R,v=>post('run',{v:d.beat?.6+v*.4:v}),b?b.t:d.bt);post('hits',{h})}
   post('done',{})}catch(x){post('error',{v:String(x&&x.message||x)})}};
 post('ready',{});

@@ -13,7 +13,7 @@ Metronome VOICE 1 / VOICE 2: generated with Kokoro-82M v1.0 (Apache License 2.0)
 Metronome sounds: mechanical metronome recording by Joseph SARDIN - BigSoundBank.com (CC0). Cowbell, claves, woodblock, snare rim and bell from the Versilian Community Sample Library (CC0 1.0). https://github.com/sgossner/VCSL
 
 Beat tracking: Beat This! small0 by Francesco Foscarin, Jan Schlueter, Gerhard Widmer (CPJKU), MIT License. https://github.com/CPJKU/beat_this
-Drum transcription: Onsets and Frames, E-GMD checkpoint by Magenta (Google), Apache License 2.0. https://github.com/magenta/magenta
+Drum transcription: original model for Woodshed, trained on the Expanded Groove MIDI Dataset (E-GMD) by Lee Callender, Curtis Hawthorne, Jesse Engel (Google Magenta), CC BY 4.0, https://magenta.tensorflow.org/datasets/e-gmd , with backing tracks rendered from the Lakh MIDI Dataset by Colin Raffel, CC BY 4.0, https://colinraffel.com/projects/lmd/ , using the FluidR3 GM soundfont (MIT).
 
 Font: Inter by The Inter Project Authors, SIL Open Font License 1.1. https://github.com/rsms/inter
 
