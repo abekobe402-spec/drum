@@ -208,11 +208,11 @@ input[type=range]::-moz-range-track{height:2px;background:var(--trk)}input[type=
 <div id="v1" class="stack" hidden>
   <p class="name" id="pick"></p>
   <div class="opt" role="radiogroup" aria-label="分け方">
-    <label><input type="radio" name="mode" id="m2" value="two" checked><span><b>DRUMS + BACKING</b>FAST. FIRST DOWNLOAD 30 MB, UP TO 20 MIN</span></label>
-    <label><input type="radio" name="mode" id="m5" value="five"><span><b>5 PARTS</b>VOCAL, DRUMS, BASS, PIANO, OTHER (GUITAR). SLOWER. FIRST DOWNLOAD 110 MB, UP TO 10 MIN</span></label>
+    <label><input type="radio" name="mode" id="m2" value="two" checked><span><b>DRUMS + BACKING</b>FAST. FIRST DOWNLOAD 30 MB</span></label>
+    <label><input type="radio" name="mode" id="m5" value="five"><span><b>5 PARTS</b>VOCAL, DRUMS, BASS, PIANO, OTHER (GUITAR). SLOWER. FIRST DOWNLOAD 110 MB</span></label>
   </div>
-  <button id="short" class="main">FIRST 30 SEC</button>
-  <button id="full">FULL SONG</button>
+  <button id="short" class="main">START</button>
+  <button id="full" class="main">START</button>
   <button id="b1">BACK</button>
 </div>
 <div id="v2" class="stack" hidden aria-live="polite">
@@ -368,7 +368,7 @@ $('ld').onclick=async()=>{const b=$('ld');if(!b.dataset.y){b.dataset.y=1;b.textC
 let opening=false;
 async function recall(x){
   if(opening||(busy&&!bgd))return;opening=true;demo=false;const st2=(t,p)=>{$('stage').textContent=t;$('pg').style.width=p*100+'%'};audio();fail('');show(2);$('bgb').hidden=true;$('eta').textContent='';st2('OPENING…',0);
-  try{const a=[];for(let i=0;i<x.c;i++){const b=await db('data','readonly',o=>o.get(x.id+'/'+i));if(!b)throw 0;a.push(new Int16Array(b));st2('OPENING…',(i+1)/x.c)}
+  try{const a=[];for(let i=0;i<x.c;i++){const b=await db('data','readonly',o=>o.get(x.id+'/'+i));if(!b)throw 0;a.push(b.byteLength===x.n?new Uint8Array(b):new Int16Array(b));st2('OPENING…',(i+1)/x.c)}
     x=await db('songs','readonly',o=>o.get(x.id)).catch(()=>0)||x;title=x.name;load(a[0],a[1],x.mode,a.slice(2),{saved:true,set:x.set||{},raw:x});S.id=x.id;keep();
   }catch{fail('COULD NOT OPEN. PLEASE IMPORT THE FILE AGAIN.');show(0)}
   opening=false;
@@ -376,7 +376,7 @@ async function recall(x){
 let cur=0;
 /* 読み込み */
 async function open(buf,name,d){
-  fail('');title=name;raw=buf;demo=!!d;$('pick').textContent=name;$('short').textContent=d?'START':'FIRST 30 SEC';$('full').hidden=demo;show(1);
+  fail('');title=name;raw=buf;demo=!!d;$('pick').textContent=name;$('short').hidden=!demo;$('full').hidden=demo;show(1);
 }
 /* 別のアプリに移っても作業が続くように、終わるまで無音の曲を流し、画面も自動で消えないようにする */
 let work=false,wlock;
@@ -392,10 +392,14 @@ function strip_(t,p){$('stt').textContent=t;$('stp').style.width=p*100+'%';$('st
 const KN={two:1,five:4},jobKeys=()=>IDBKeyRange.bound('job/','job/\uffff');let quit=null,quitting=false;
 const clearJob=async()=>{try{await db('parts','readwrite',o=>o.delete('job'));await db('data','readwrite',o=>o.delete(jobKeys()))}catch{}};
 const jobMeta=j=>({name:j.name,mode:j.mode,n:j.n,k:j.k,kills:j.kills,rk:j.rk,stuck:j.stuck,cut:j.cut});
-function newJob(o){const j={k:0,kills:0,rk:0,stuck:0,...o,out:Array.from({length:KN[o.mode]*2},()=>new Int16Array(o.n)),q:Promise.resolve()};
-  j.part=(c,p,a)=>{a.forEach((x,i)=>j.out[i].set(x,p));j.k=c+1;if(j.keep)j.q=j.q.then(async()=>{if(!j.keep)return;await db('data','readwrite',o=>o.put({p,a},'job/p'+c));await db('parts','readwrite',o=>o.put({...jobMeta(j),k:c+1},'job'))}).catch(()=>{j.keep=false;clearJob()})};return j}
+// 8ビットの入れ物（小さい音ほど細かく持つ）
+const MU=new Int16Array(256);for(let i=0;i<256;i++){const x=(i-128)/127;MU[i]=Math.sign(x)*Math.round(32767*(256**Math.abs(x)-1)/255)}
+const MQ=new Uint8Array(65536);for(let i=0;i<65536;i++){const x=(i-32768)/32768;MQ[i]=128+Math.sign(x)*Math.round(127*Math.log(1+255*Math.abs(x))/Math.log(256))}
+const slim=(mode,n,i)=>mode==='five'&&n>600*SR&&i!==2&&i!==3,box=(mode,n,i)=>slim(mode,n,i)?new Uint8Array(n).fill(128):new Int16Array(n),put=(o,x,p)=>{if(o instanceof Uint8Array&&!(x instanceof Uint8Array))for(let i=0;i<x.length;i++)o[p+i]=MQ[x[i]+32768];else o.set(x,p)};
+function newJob(o){const j={k:0,kills:0,rk:0,stuck:0,...o,out:Array.from({length:KN[o.mode]*2},(_,i)=>box(o.mode,o.n,i)),q:Promise.resolve()};
+  j.part=(c,p,a)=>{a.forEach((x,i)=>put(j.out[i],x,p));j.k=c+1;if(j.keep)j.q=j.q.then(async()=>{if(!j.keep)return;await db('data','readwrite',o=>o.put({p,a:a.map((x,i)=>{if(!slim(j.mode,j.n,i))return x;const y=new Uint8Array(x.length);put(y,x,0);return y})},'job/p'+c));await db('parts','readwrite',o=>o.put({...jobMeta(j),k:c+1},'job'))}).catch(()=>{j.keep=false;if(!j.lent)clearJob();else{const n=c;(async()=>{try{await db('parts','readwrite',o=>o.delete('job'));for(let k=0;k<=n;k++)await db('data','readwrite',o=>o.delete('job/p'+k))}catch{}})()}})};return j}
 async function run(sec){
-  if(busy){toast2();return}busy=true;const mine=++runs,name=title,trial=demo;bgd=false;quitting=false;bgt=name;$('bgb').hidden=trial;const mode=$('m5').checked?'five':'two';if(sec>30)sec=mode==='five'?600:1200;audio();fail('');show(2);stage('LOADING SONG…',0);$('eta').textContent='';hold(true);
+  if(busy){toast2();return}busy=true;const mine=++runs,name=title,trial=demo;bgd=false;quitting=false;bgt=name;$('bgb').hidden=trial;const mode=$('m5').checked?'five':'two';sec=1e9;audio();fail('');show(2);stage('LOADING SONG…',0);$('eta').textContent='';hold(true);
   let j;
   try{
     let ab;try{ab=await new Promise((ok,no)=>{const p=ctx.decodeAudioData(raw.slice(0),ok,no);p&&p.catch&&p.catch(no)})}
@@ -407,12 +411,12 @@ async function run(sec){
   await go(j,mine);
 }
 async function go(j,mine){
-  const{name,mode,L,R,trial}=j;
+  const{name,mode,trial}=j;
   try{
-    const t0=performance.now(),d=await separate(mode,L,R,j),sec1=(performance.now()-t0)/1000,msg='DONE';
+    const t0=performance.now(),d=await separate(mode,j),sec1=(performance.now()-t0)/1000,msg='DONE';
     await j.q;
-    if(bgd){stage('SAVING…',1);const ok=await save(mode,[L,R,...j.out],name,j.n);bgd=false;if(ok){j.keep=false;await clearJob()}strip_(ok?'「'+name+'」 IS READY':'「'+name+'」 NOT SAVED. CHECK FREE SPACE.',1);if(mine===runs)library();setTimeout(()=>{if(!busy)strip_('',0)},8000)}
-    else{load(L,R,mode,j.out,{sec:sec1,main:d.main,crew:d.crew,cut:j.cut});S.msg=msg;if(trial)toast(msg);else{if(await save(mode,[L,R,...j.out],name,j.n,S)){keep();j.keep=false;await clearJob()}}}
+    if(bgd){stage('SAVING…',1);const ok=await save(mode,[j.L,j.R,...j.out],name,j.n);bgd=false;if(ok){j.keep=false;await clearJob()}strip_(ok?'「'+name+'」 IS READY':'「'+name+'」 NOT SAVED. CHECK FREE SPACE.',1);if(mine===runs)library();setTimeout(()=>{if(!busy)strip_('',0)},8000)}
+    else{load(j.L,j.R,mode,j.out,{sec:sec1,main:d.main,crew:d.crew,cut:j.cut});S.msg=msg;if(trial)toast(msg);else{if(await save(mode,[j.L,j.R,...j.out],name,j.n,S)){keep();j.keep=false;await clearJob()}}}
   }catch(e){const t=e.message||String(e);j.keep=false;await j.q;if(quitting)await clearJob();
     if(bgd||quitting){bgd=false;strip_('',0);if(!quitting){if($('v3').hidden)fail(t);else toast(t)}}else{fail(t);show(raw?1:0)}}
   if(mine===runs){hold(false);busy=false}
@@ -425,7 +429,7 @@ async function resume(){
     strip_('「'+m.name+'」 RESUMING…',0);
     const g=k=>db('data','readonly',o=>o.get('job/'+k)),l=await g('L'),r=await g('R');if(!l||!r)throw new Error('');
     const j=newJob({...m,L:new Int16Array(l),R:new Int16Array(r),kills:(m.kills||0)+1,stuck,rk:m.k});let k=0;
-    for(;k<m.k;k++){const x=await g('p'+k);if(!x)break;x.a.forEach((a,i)=>j.out[i].set(a,x.p))}j.k=k;j.keep=true;
+    for(;k<m.k;k++){const x=await g('p'+k);if(!x)break;x.a.forEach((a,i)=>put(j.out[i],a,x.p))}j.k=k;j.keep=true;
     await db('parts','readwrite',o=>o.put(jobMeta(j),'job'));hold(true);await go(j,mine);
   }catch(e){bgd=false;busy=false;strip_('',0);if(e.message)fail(e.message);else clearJob()}
 }
@@ -460,7 +464,8 @@ async function files(mode){const l=[['ort-simd.wasm',10551547],...FILES[mode].ma
 function worker(){return new Promise(ok=>{let w;const no=()=>{clearTimeout(t);try{w&&w.terminate()}catch{}ok(null)},t=setTimeout(no,8000);
   try{w=new Worker(new URL('worker.js',document.baseURI),{type:'module'});w.onerror=no;w.onmessage=e=>{if(e.data.k==='ready'){clearTimeout(t);w.onerror=null;ok(w)}}}catch{no()}})}
 /* 手分けして計算する。crew：計算係の人数 */
-async function team(mode,L,R,crew,job){
+async function team(mode,crew,job){
+  const big=job.keep&&job.n>600*SR;await refill(job);if(big)job.lent=true;
   const f=await files(mode),n=f.models.length,all=[];let dog,last=performance.now();const alive=()=>{last=performance.now()};
   try{
     for(let i=0;i<crew+1;i++){const w=await worker();if(!w)throw new Error('NO WORKER');all.push(w)}
@@ -474,15 +479,17 @@ async function team(mode,L,R,crew,job){
       dog=setInterval(()=>{if(!document.hidden&&performance.now()-last>60000)no(new Error('NO RESPONSE'))},5000);
       main.onerror=bad;main.onmessage=({data:m})=>{alive();m.k==='done'?ok():m.k==='part'?job.part(m.c,m.p,m.a):m.k==='error'?no(new Error(m.v)):prog(m.k,m.v,m.s,m.z)};
       nets.forEach((w,i)=>{const c=new MessageChannel();ports.push(c.port1);jobs[i].forEach(j=>who[j].push(i));w.onerror=bad;
-        w.onmessage=({data:m})=>{alive();if(m.k==='error')no(new Error(m.v));if(m.k==='up'){prog('init',++up/nets.length);if(up===nets.length)main.postMessage({k:'main',mode,L,R,ports,who,from:job.k,ahead:n===1?nets.length+1:nets.length>1?2:1},ports)}};
+        w.onmessage=({data:m})=>{alive();if(m.k==='error')no(new Error(m.v));if(m.k==='up'){prog('init',++up/nets.length);if(up===nets.length)main.postMessage({k:'main',mode,L:job.L,R:job.R,ports,who,from:job.k,ahead:n===1?nets.length+1:nets.length>1?2:1},big?[...ports,job.L.buffer,job.R.buffer]:ports)}};
         const ms=jobs[i].map(j=>({j,buf:n===1?f.models[0].slice(0):f.models[j]}));w.postMessage({k:'net',wasm:f.wasm,models:ms,port:c.port2},[c.port2,...ms.map(x=>x.buf)])});
     });
   }finally{quit=null;clearInterval(dog);document.removeEventListener('visibilitychange',alive);for(const w of all)w.terminate()} // 終わったら記憶をあける
 }
-async function separate(mode,L,R,job){
+// 手放した元の音を、保存した所から戻す
+const refill=async j=>{for(const k of['L','R'])if(!j[k].length){const b=await db('data','readonly',o=>o.get('job/'+k));if(!b)throw new Error('SOURCE LOST');j[k]=new Int16Array(b)}};
+async function separate(mode,job){
   const hc=navigator.hardwareConcurrency||2,crew=Math.max(1,(window.__crew||Math.min(3,hc-1))-job.kills),why=[]; // 止められたことがあれば、人数を減らして軽くする
-  for(const c of crew>1?[crew,1,1]:[1,1])try{await team(mode,L,R,c,job);return{crew:c}}catch(e){if(quitting)throw e;why.push(c+'x '+e.message);await seen()}
-  try{const c=await import(new URL('core.js',document.baseURI).href),f=await files(mode),run=await c.makeRunner(f.wasm,f.models.map((buf,j)=>({j,buf})));await c.separate(mode,L,R,prog,async(...a)=>{if(quitting)throw new Error('中止');return run(...a)},1,job.k,job.part);return{main:true}}
+  for(const c of crew>1?[crew,1,1]:[1,1])try{await job.q;await team(mode,c,job);await refill(job);return{crew:c}}catch(e){if(quitting)throw e;why.push(c+'x '+e.message);await seen()}
+  try{const c=await import(new URL('core.js',document.baseURI).href),f=await files(mode),run=await c.makeRunner(f.wasm,f.models.map((buf,j)=>({j,buf})));await refill(job);await c.separate(mode,job.L,job.R,prog,async(...a)=>{if(quitting)throw new Error('中止');return run(...a)},1,job.k,job.part);return{main:true}}
   catch(e){throw new Error('SEPARATION FAILED: '+why.join(' / ')+' / MAIN '+(e.message||e))}
 }
 /* 再生：短い音のかたまりを少し先まで並べていく。テンポを変えても音程は変えない */
@@ -523,7 +530,7 @@ function grain(p,only){ // p から W 個ぶん、楽器ごとに切り出す。
   const T=S.st.length,r=S.rest*2,f=[],i0=Math.max(0,-p),i1=Math.min(W,S.n-p);for(let i=0;i<T*2;i++)f.push(new Float32Array(W));
   for(let c=0;c<2;c++){const m=c?S.R:S.L,fr=f[r+c];if(only!==1)for(let i=i0;i<i1;i++)fr[i]=m[p+i]*hw[i]/32768;
     for(let t=0;t<T;t++){if(t===S.rest)continue;const dr=S.st[t].k==='drums';if(only===1&&!dr)continue;let a=c?S.st[t].R:S.st[t].L,z=p;const ft=f[t*2+c];if(S.gl&&dr){clean(a,p,nb);a=nb;z=0}
-      for(let i=i0;i<i1;i++){const v=a[z+i]*hw[i]/32768;ft[i]=v;fr[i]-=v}if(only===2&&dr)ft.fill(0);if(only===1)fr.fill(0)}}
+      if(a instanceof Uint8Array)for(let i=i0;i<i1;i++){const v=MU[a[z+i]]*hw[i]/32768;ft[i]=v;fr[i]-=v}else for(let i=i0;i<i1;i++){const v=a[z+i]*hw[i]/32768;ft[i]=v;fr[i]-=v}if(only===2&&dr)ft.fill(0);if(only===1)fr.fill(0)}}
   return f;
 }
 function pitched(o,n){
@@ -824,7 +831,10 @@ function secMeter(v){const b=S.bt,k=secAt(here()),t0=k?S.sec[k].t-200:-1e9,t1=k+
   const inn=x=>x>=t0&&x<t1;let i0=b.at.findIndex(inn);if(i0<0)return;let h=i0;while(h<b.at.length&&inn(b.at[h])&&b.c[h])h++;if(!(h<b.at.length&&inn(b.at[h])))h=i0;const hx=b.at[h],e=/^[78]\/8$/.test(sgAt(h)),w=v==='7/8',md=(()=>{const d=[];for(let i=i0;i+1<b.at.length&&inn(b.at[i+1]);i++)d.push(b.at[i+1]-b.at[i]);d.sort((x,y)=>x-y);return(d[d.length>>1]||22050)/441})();
   const at=[],c=[];b.at.forEach((x,i)=>{if(!inn(x)){at.push(x);c.push(b.c[i]);return}if(e&&!w&&md<32&&(i-h)%2)return;at.push(x);c.push(-1);if(w&&!e&&md>35&&b.at[i+1]!=null){at.push(Math.round((x+b.at[i+1])/2));c.push(-1)}});
   const q=at.indexOf(hx);b.at=at;b.c=c.map((x,i)=>x<0?(((i-q)%n)+n)%n:x);const T0=k?S.sec[k].t:0,T1=k+1<S.sec.length?S.sec[k+1].t:1e12;b.sx=[...(b.sx||[]).filter(z=>z.t!==T0&&!(z.t>T0&&z.t<T1)),{t:T0,e:T1,g:v}].sort((x,y)=>x.t-y.t);b.u=1;b.nn=1;b.mx=1;S.sc=null;mui();redo();sk=-1;secmark()}
-const beatNo=i=>{const c=S.bt.c,n=c.length;if(!n)return 0;if(S.bt.nn&&!S.bt.sh&&i>=0&&i<n)return c[i];return((((i<0?c[0]+i:i<n?c[i]:c[n-1]+i-n+1)+S.bt.sh)%sN())+sN())%sN()},setOne=i=>{const b=S.bt;if(b.mx){const k=secAt(b.at[i]),t0=k?S.sec[k].t-200:-1e9,t1=k+1<S.sec.length?S.sec[k+1].t-200:1e12,n=barLen(i);b.c=b.c.map((x,j)=>b.at[j]>=t0&&b.at[j]<t1?(((j-i)%n)+n)%n:x);S.sc=null}else b.sh-=beatNo(i);b.u=1};
+const beatNo=i=>{const c=S.bt.c,n=c.length;if(!n)return 0;if(S.bt.nn&&!S.bt.sh&&i>=0&&i<n)return c[i];return((((i<0?c[0]+i:i<n?c[i]:c[n-1]+i-n+1)+S.bt.sh)%sN())+sN())%sN()},setOne=i=>{const b=S.bt,L=b.at.length;if(i<0||i>=L)return;const c=b.at.map((_,q)=>beatNo(q)),n=b.mx?barLen(i):sN();b.c=c;b.sh=0;b.nn=1;b.u=1;
+  let t0=0,t1=L;if(b.mx){const k=secAt(b.at[i]);t0=b.at.findIndex(x=>x>=(k?S.sec[k].t-200:-1e9));const e=k+1<S.sec.length?b.at.findIndex(x=>x>=S.sec[k+1].t-200):-1;if(e>0)t1=e}
+  else{const hd=[];c.forEach((v,q)=>{if(!v)hd.push(q)});for(let q=0;q+1<hd.length;q++){if(hd[q+1]-hd[q]===n)continue;if(hd[q+1]<=i)t0=hd[q+1];else if(hd[q]>i||hd[q]===i){t1=hd[q+1];break}else{if(i-hd[q]<n){t0=hd[q];t1=hd[q+1]}break}}}
+  for(let q=t0;q<t1;q++)c[q]=(((q-i)%n)+n)%n;S.sc=null};
 const idx=p=>{const a=S.bt.at;let l=0,r=a.length;while(l<r){const m=l+r>>1;a[m]<=p?l=m+1:r=m}return l-1};
 function clicksAt(p,t){if(!son||!S.bt)return;const v=speed(),a=S.bt.at,lp=loop&&A!=null&&B!=null&&p<B,go=(x,e,d)=>{for(let i=idx(x-1e-6)+1;i<a.length&&a[i]<e;i++){if(a[i]<x)continue;const k=beatNo(i),bs=S.bt.mx?sboxN(barLen(i)):sbox();if(bs[k]??1)click(t+(a[i]-x+d)/v/SR,k,live,1,1,0,(bs[k]??1)===2)}};
   let e=p+HP*v;if(lp&&e>B){go(p,B,0);go(A,A+e-B,B-p)}else go(p,e,0)}
@@ -1086,7 +1096,7 @@ mui();
 /* どのタブでも波形とタブの位置が動かないように、いちばん高いタブの高さを測って固定する */
 const fixH=()=>{const v=$('v3');if(v.hidden||!S)return;v.style.removeProperty('--ph');if(innerWidth>innerHeight&&innerHeight<520)return;let m=0;for(const i of[0,2,3]){const p=$('q'+i),h=p.hidden;p.hidden=false;p.classList.add('ms');m=Math.max(m,p.offsetHeight);p.classList.remove('ms');p.hidden=h}v.style.setProperty('--ph',m+'px');draw()};
 {let w='';new ResizeObserver(()=>{const k=innerWidth+'x'+innerHeight+$('v3').hidden+(S?S.st.length:0);if(k!==w){w=k;requestAnimationFrame(fixH)}}).observe($('v3'))}document.fonts?.ready.then(()=>fixH());
-const VER=41;$('ver').textContent='v'+VER;let vnew=0;
+const VER=42;$('ver').textContent='v'+VER;let vnew=0;
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
 /* 新しい版が出ていたら、練習や読み込みの邪魔にならないとき（トップか曲選び）に開き直す */
 const vgo=()=>{if(!vnew||on||mon||busy||opening||mr||rb||ledit||($('v0').hidden&&$('v5').hidden))return;try{if(sessionStorage.getItem('v')===String(vnew))return;sessionStorage.setItem('v',vnew)}catch{return}location.reload()};
