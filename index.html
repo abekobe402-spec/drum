@@ -441,7 +441,7 @@ async function get(url,total,cb){
 }
 async function down(url,total,cb){ // 大きい部品は2つに分けて置いてある
   if(total<1e6)return(await piece(url,total,cb)).slice(0);
-  const o=[];let k=0;for(let i=1;k<total;i++){const p=await piece(url+'.'+i,total,n=>cb(Math.min(total,k+n)));o.push(p);k+=p.byteLength}
+  const o=[];let k=0;for(let i=1;k<total-5e3;i++){const p=await piece(url+'.'+i,total,n=>cb(Math.min(total,k+n)));o.push(p);k+=p.byteLength}
   return new Blob(o).arrayBuffer();
 }
 async function piece(url,total,cb){ // 途中で切れたら、画面に戻ってから続きをやり直す
@@ -1086,7 +1086,7 @@ mui();
 /* どのタブでも波形とタブの位置が動かないように、いちばん高いタブの高さを測って固定する */
 const fixH=()=>{const v=$('v3');if(v.hidden||!S)return;v.style.removeProperty('--ph');if(innerWidth>innerHeight&&innerHeight<520)return;let m=0;for(const i of[0,2,3]){const p=$('q'+i),h=p.hidden;p.hidden=false;p.classList.add('ms');m=Math.max(m,p.offsetHeight);p.classList.remove('ms');p.hidden=h}v.style.setProperty('--ph',m+'px');draw()};
 {let w='';new ResizeObserver(()=>{const k=innerWidth+'x'+innerHeight+$('v3').hidden+(S?S.st.length:0);if(k!==w){w=k;requestAnimationFrame(fixH)}}).observe($('v3'))}document.fonts?.ready.then(()=>fixH());
-const VER=39;$('ver').textContent='v'+VER;let vnew=0;
+const VER=40;$('ver').textContent='v'+VER;let vnew=0;
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
 /* 新しい版が出ていたら、練習や読み込みの邪魔にならないとき（トップか曲選び）に開き直す */
 const vgo=()=>{if(!vnew||on||mon||busy||opening||mr||rb||ledit||($('v0').hidden&&$('v5').hidden))return;try{if(sessionStorage.getItem('v')===String(vnew))return;sessionStorage.setItem('v',vnew)}catch{return}location.reload()};
