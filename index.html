@@ -208,8 +208,8 @@ input[type=range]::-moz-range-track{height:2px;background:var(--trk)}input[type=
 <div id="v1" class="stack" hidden>
   <p class="name" id="pick"></p>
   <div class="opt" role="radiogroup" aria-label="分け方">
-    <label><input type="radio" name="mode" id="m2" value="two" checked><span><b>DRUMS + BACKING</b>FAST. FIRST DOWNLOAD 30 MB</span></label>
-    <label><input type="radio" name="mode" id="m5" value="five"><span><b>5 PARTS</b>VOCAL, DRUMS, BASS, PIANO, OTHER (GUITAR). SLOWER. FIRST DOWNLOAD 110 MB, UP TO 8 MIN</span></label>
+    <label><input type="radio" name="mode" id="m2" value="two" checked><span><b>DRUMS + BACKING</b>FAST. FIRST DOWNLOAD 30 MB, UP TO 20 MIN</span></label>
+    <label><input type="radio" name="mode" id="m5" value="five"><span><b>5 PARTS</b>VOCAL, DRUMS, BASS, PIANO, OTHER (GUITAR). SLOWER. FIRST DOWNLOAD 110 MB, UP TO 10 MIN</span></label>
   </div>
   <button id="short" class="main">FIRST 30 SEC</button>
   <button id="full">FULL SONG</button>
@@ -395,7 +395,7 @@ const jobMeta=j=>({name:j.name,mode:j.mode,n:j.n,k:j.k,kills:j.kills,rk:j.rk,stu
 function newJob(o){const j={k:0,kills:0,rk:0,stuck:0,...o,out:Array.from({length:KN[o.mode]*2},()=>new Int16Array(o.n)),q:Promise.resolve()};
   j.part=(c,p,a)=>{a.forEach((x,i)=>j.out[i].set(x,p));j.k=c+1;if(j.keep)j.q=j.q.then(async()=>{if(!j.keep)return;await db('data','readwrite',o=>o.put({p,a},'job/p'+c));await db('parts','readwrite',o=>o.put({...jobMeta(j),k:c+1},'job'))}).catch(()=>{j.keep=false;clearJob()})};return j}
 async function run(sec){
-  if(busy){toast2();return}busy=true;const mine=++runs,name=title,trial=demo;bgd=false;quitting=false;bgt=name;$('bgb').hidden=trial;const mode=$('m5').checked?'five':'two';if(mode==='five')sec=Math.min(sec,480);audio();fail('');show(2);stage('LOADING SONG…',0);$('eta').textContent='';hold(true);
+  if(busy){toast2();return}busy=true;const mine=++runs,name=title,trial=demo;bgd=false;quitting=false;bgt=name;$('bgb').hidden=trial;const mode=$('m5').checked?'five':'two';if(sec>30)sec=mode==='five'?600:1200;audio();fail('');show(2);stage('LOADING SONG…',0);$('eta').textContent='';hold(true);
   let j;
   try{
     let ab;try{ab=await new Promise((ok,no)=>{const p=ctx.decodeAudioData(raw.slice(0),ok,no);p&&p.catch&&p.catch(no)})}
@@ -875,11 +875,11 @@ async function read(j,src){
   const bad=t=>{if(!mine())return;if(j.s)j.s.rdx=1;if(j.id)rdskip.add(j.id);rdStop();if(j.s&&S===j.s){rdmsg=t;draw()}};
   try{const wasm=await get('ort-simd.wasm',10551547,tick1),beat=j.w.b?await get('beatL.onnx',22017523,tick1):null,hits=j.w.h?await get('hits7.onnx',715001,tick1):null;if(!mine())return;
     const have={};if(j.id)try{const r=rdRange(j.id),[ks,vs]=[await db('parts','readonly',o=>o.getAllKeys(r)),await db('parts','readonly',o=>o.getAll(r))];ks.forEach((k,i)=>have[k.split('/').pop()]=vs[i])}catch{}
-    const[L,R,dL,dR,bt]=await src();if(!mine())return;const w=j.w1=j.w,wk=new Worker(new URL('score.js',document.baseURI),{type:'module'});j.w=wk;
+    const q4=await src();if(!mine())return;const bt=q4[4],mono=(a,b)=>{const o=new Int16Array(a.length);for(let i=0;i<o.length;i++)o[i]=(a[i]+b[i])>>1;return o},L=mono(q4[0],q4[1]);q4[0]=q4[1]=null;const R=L,dL=mono(q4[2],q4[3]),dR=dL;q4[2]=q4[3]=null;const w=j.w1=j.w,wk=new Worker(new URL('score.js',document.baseURI),{type:'module'});j.w=wk;
     wk.onerror=()=>bad('COULD NOT READ DRUMS');
     wk.onmessage=async({data:m})=>{if(!mine()){wk.terminate();return}tick1();const s=j.s&&S===j.s?j.s:null;if(j.s&&!j.id)j.id=j.s.id||null;
       if(!s&&!j.id){rdStop();return} // 保存していない曲は、閉じたら終わり
-      if(m.k==='ready')wk.postMessage({wasm,beat,hits,L,R,dL,dR,bt,have},[wasm,...(beat?[beat]:[]),...(hits?[hits]:[]),...(j.s?[]:[L.buffer,R.buffer,dL.buffer,dR.buffer])]);
+      if(m.k==='ready')wk.postMessage({wasm,beat,hits,L,R,dL,dR,bt,have},[wasm,...(beat?[beat]:[]),...(hits?[hits]:[]),L.buffer,dL.buffer]);
       if(m.k==='piece'&&j.id){j.moved=1;tries(j.id,0);db('parts','readwrite',o=>o.put(m.v,'rd/'+j.id+'/'+m.key)).catch(()=>{})}
       if(m.k==='run')say('TRANSCRIBING… '+Math.round(m.v*100)+'%',m.v);
       if(m.k==='beats'){if(j.id)rdPut(j.id,{rb:m.b});if(s&&!s.bt.u&&m.b.t.length>7){s.rb=m.b;useBeats(m.b);oddBeats(m.b);s.sc=null;if(!s.su)segment();mui();keep();draw()}}
@@ -1086,7 +1086,7 @@ mui();
 /* どのタブでも波形とタブの位置が動かないように、いちばん高いタブの高さを測って固定する */
 const fixH=()=>{const v=$('v3');if(v.hidden||!S)return;v.style.removeProperty('--ph');if(innerWidth>innerHeight&&innerHeight<520)return;let m=0;for(const i of[0,2,3]){const p=$('q'+i),h=p.hidden;p.hidden=false;p.classList.add('ms');m=Math.max(m,p.offsetHeight);p.classList.remove('ms');p.hidden=h}v.style.setProperty('--ph',m+'px');draw()};
 {let w='';new ResizeObserver(()=>{const k=innerWidth+'x'+innerHeight+$('v3').hidden+(S?S.st.length:0);if(k!==w){w=k;requestAnimationFrame(fixH)}}).observe($('v3'))}document.fonts?.ready.then(()=>fixH());
-const VER=40;$('ver').textContent='v'+VER;let vnew=0;
+const VER=41;$('ver').textContent='v'+VER;let vnew=0;
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
 /* 新しい版が出ていたら、練習や読み込みの邪魔にならないとき（トップか曲選び）に開き直す */
 const vgo=()=>{if(!vnew||on||mon||busy||opening||mr||rb||ledit||($('v0').hidden&&$('v5').hidden))return;try{if(sessionStorage.getItem('v')===String(vnew))return;sessionStorage.setItem('v',vnew)}catch{return}location.reload()};
