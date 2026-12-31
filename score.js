@@ -24,11 +24,18 @@ async function beats(s,L,R,on){
   const{o,T}=mel(x,1024,441,bank(SL,22050,1024,128,30,11000,false),1,1/32,true);for(let i=0;i<o.length;i++)o[i]=Math.log1p(1000*o[i]);
   const C=1500,B=6,b=new Float32Array(T).fill(-1000),d=new Float32Array(T).fill(-1000),st=[];for(let p=-B;p<T-B;p+=C-2*B)st.push(p);if(T>C-2*B)st[st.length-1]=T-(C-B);
   for(let q=st.length-1;q>=0;q--){const p=st[q],z=new Float32Array(C*128);for(let t=0;t<C;t++){const u=p+t;if(u>=0&&u<T)z.set(o.subarray(u*128,u*128+128),t*128)}const r=await step('B'+q,()=>s.run({x:new ort.Tensor('float32',z,[1,C,128])})),rb=r.b,rd=r.d;for(let t=B;t<C-B;t++){const u=p+t;if(u>=0&&u<T){b[u]=rb[t];d[u]=rd[t]}}on((st.length-q)/st.length)}
-  let q=follow(b);const near=i=>{let m=-9;for(let k=-2;k<3;k++)if(i+k>=0&&i+k<T)m=Math.max(m,d[i+k]);return m};let B0=bars(q,q.map(near));
+  let q=level(follow(b),b);const near=i=>{let m=-9;for(let k=-2;k<3;k++)if(i+k>=0&&i+k<T)m=Math.max(m,d[i+k]);return m};let B0=bars(q,q.map(near));
   // 2拍ずつの頭がはっきり出る遅い拍＝本当は倍の速さ（速いジャズなど）。間に拍を足して4拍子にする
   if(B0.M===2){const g=q.slice(1).map((x,i)=>x-q[i]).sort((x,y)=>x-y)[q.length>>1];if(g>=22){const r=[];q.forEach((x,i)=>{r.push(x);if(i+1<q.length)r.push((x+q[i+1])/2)});B0={M:4,r:B0.r.map(x=>x*2)};q=r}}
   const hs=new Set(B0.r),fine=i=>{const k=Math.round(i),a=b[k-1],c=b[k+1],m=b[k];return i===k&&m>a&&m>c&&m>-2?k+.5*(a-c)/(a-2*m+c):i};
   return{t:q.map(v=>+(fine(v)*.02).toFixed(3)),d:q.map(v=>{const m=near(Math.round(v));return m>0?+Math.min(9,m).toFixed(2):0}),h:q.map((_,i)=>hs.has(i)?1:0),M:B0.M}}
+// 数え方（半分・倍）が途中で変わったら、長いほうに全体をそろえる
+function level(q,b){const n=q.length;if(n<16)return q;const g=q.slice(1).map((x,i)=>x-q[i]),md=i=>{const a=g.slice(Math.max(0,i-2),i+3).sort((x,y)=>x-y);return a[a.length>>1]},k=[],w={};let r=md(4);
+  for(let i=0;i<g.length;i++){const m=md(i),c=Math.max(-2,Math.min(2,Math.round(Math.log2(m/r)))),e=Math.abs(Math.log2(m/r)-c);if(e<.3)r=r*.85+m/2**c*.15;k.push(c);w[c]=(w[c]||0)+g[i]}
+  const K=+Object.entries(w).sort((x,y)=>y[1]-x[1])[0][0];if(k.every(c=>c===K))return q;
+  // 短い区間（4秒未満）は、曲の切れ目の乱れとみて、さわらない
+  const o=[];let i=0;while(i<g.length){let j=i;while(j<g.length&&k[j]===k[i])j++;const c=k[i]-K,l=q[j]-q[i];if(!c||l<200)for(let t=i;t<j;t++)o.push(q[t]);else if(c>0)for(let t=i;t<j;t++){const z=2**c;for(let u=0;u<z;u++){let p=Math.round(q[t]+g[t]*u/z);if(u){let m=p;for(const d of[-1,1,-2,2])if(b[p+d]>b[m]+1)m=p+d;p=m}o.push(p)}}else{const z=2**-c;for(let t=i;t<j;t+=z)o.push(q[t])}i=j}
+  o.push(q[n-1]);return o.filter((x,i)=>!i||x-o[i-1]>7)}
 // 拍AIの出力から、速さが急に飛ばない1本の拍の並びを選ぶ（ビタビ法）
 function follow(b,o={lam:90,w:.5,bn:1,pr:.3}){const F=50,n=b.length,lam=o.lam??60,lo=o.lo??11,hi=o.hi??60,K=hi-lo+1,sg=x=>1/(1+Math.exp(-x)),eps=1e-3;
   const on=new Float32Array(n),off=new Float32Array(n);for(let i=0;i<n;i++){const p=Math.max(eps,Math.min(1-eps,sg(b[i])));on[i]=Math.log(p);off[i]=Math.log(1-p)}
@@ -59,18 +66,18 @@ async function hits(s,dL,dR,L,R,on,bt){
   return notes(P,V,T,bt,high(dL,dR))}
 /*NOTES*/
 // 種類ごとの「打った」とみなす確からしさ。V0〜V7は、これより弱い音を捨てる境目（ほかの楽器の音をタムとまちがえるのを防ぐ）。ここだけ直せばよい（tune.js が書き換える）
-const TH={KD:.65,SD:.6,TT:.7,HH:.9,OP:.8,FT:.8,RD:.08,CR:.9,CL:.5,CS:-8,OS:-12,RN:7,RS:.7,FN:3,flow:1,V0:.3,V1:0,V2:.85,V6:.4,V7:.6};
+const TH={AH:.85,RF:2.8,F2:.2,KD:.65,SD:.65,TT:.7,HH:.75,OP:.75,FT:.65,RD:.5,CR:.8,CL:.5,CS:-9,OS:-9,RN:5,RS:.5,FN:3,flow:2,V0:.3,V1:0,V2:0,V6:.3,V7:0,TD:.08,TN:14,TS:0};
 /* 確からしさ → 音符 [秒, 種類, 強さ, 確率, 開なら1] */
 function notes(P,V,T,bt,hz,H=TH){
   const col=f=>{const x=new Float32Array(T);for(let t=0;t<T;t++)x[t]=f(t*8);return x},K=c=>col(i=>P[i+c]),pk=(X,th)=>{const r=[];for(let i=0;i<T;i++){const v=X[i];if(v<=th)continue;let m=true;for(let k=-3;k<=3;k++)if(i+k>=0&&i+k<T&&X[i+k]>v){m=false;break}if(m&&(!r.length||i-r[r.length-1]>3))r.push(i)}return r},
     top=(c,i)=>{let m=0;for(let k=-3;k<=3;k++)if(i+k>=0&&i+k<T)m=Math.max(m,P[(i+k)*8+c]);return m},ps=(c,th)=>pk(K(c),th).filter(i=>V[i*8+c]>=(H['V'+c]||0)),near=(l,i,w=4)=>l.some(j=>Math.abs(i-j)<=w),cnt=(l,i,w)=>l.filter(j=>j!==i&&Math.abs(i-j)<=w).length,
     sus=(i,x,y)=>{const t=i*512/44100;return hz.lev(t,x,y)-hz.pk(t)}; // 叩いた瞬間とくらべた、あとの響き（6kHzより上、dB）
   // クラッシュ：確からしさが低めでも長く響いていれば採る。ライド：続けて刻んでいる所だけ
-  const cr=ps(7,Math.min(H.CL,H.CR)).filter(i=>top(7,i)>H.CR||sus(i,.25,.3)>H.CS),r0=ps(6,H.RD),rd=r0.filter(i=>!near(cr,i)&&cnt(r0,i,172)>=H.RN),o=[],put=(l,k,c,op)=>l.forEach(i=>{const q=[+(i*512/44100).toFixed(3),k,+Math.max(0,Math.min(1,V[i*8+c])).toFixed(2),+top(c,i).toFixed(2)];if(op)q[4]=1;o.push(q)});
+  const tq=pk(K(2),.45),cr=ps(7,Math.min(H.CL,H.CR)).filter(i=>top(7,i)>H.CR||sus(i,.25,.3)>H.CS),r0=ps(6,H.RD),rd=r0.filter(i=>!near(cr,i)&&cnt(r0,i,172)>=H.RN),o=[],put=(l,k,c,op)=>l.forEach(i=>{const q=[+(i*512/44100).toFixed(3),k,+Math.max(0,Math.min(1,V[i*8+c])).toFixed(2),+top(c,i).toFixed(2)];if(op)q[4]=1;o.push(q)});
   // 手のハイハット（閉・開）は1本の流れとして拾い、そのあと開け閉めを決める
-  const X=col(i=>Math.min(1,Math.max(P[i+3]/H.HH,P[i+4]/H.OP)*.28)),hh=(H.flow&&bt&&bt.length>8?hats(X,T,bt):pk(X,.28)).filter(i=>!near(cr,i)&&!(near(rd,i)&&top(6,i)/H.RD>Math.max(top(3,i)/H.HH,top(4,i)/H.OP)));
-  const op=hh.filter(i=>top(4,i)>H.OP&&top(4,i)/H.OP>top(3,i)/H.HH&&sus(i,.09,.12)>H.OS),ft=pk(K(5),H.FT),f2=ft.filter(i=>!near(hh,i)||top(5,i)/H.FT>Math.max(top(3,i)/H.HH,top(4,i)/H.OP)),h2=hh.filter(i=>!near(f2,i));
-  put(ps(0,H.KD),0,0);put(ps(1,H.SD),1,1);put(ps(2,H.TT),2,2);put(h2.filter(i=>!op.includes(i)),3,3);put(h2.filter(i=>op.includes(i)),3,4,1);put(rd.filter(i=>!near(h2,i)),4,6);put(cr,5,7);put(f2,6,5);
+  const ua=pk(col(i=>1-(1-P[i+3])*(1-P[i+4])*(1-P[i+5])),.45),flow=i=>cnt(ua,i,345)<8*(H.RF||3),X=new Float32Array(T);for(let t=0;t<T;t++){let v=Math.max(P[t*8+3]/H.HH,P[t*8+4]/H.OP);if(H.AH){const u=1-(1-P[t*8+3])*(1-P[t*8+4])*(1-P[t*8+5]);if(u>.05&&!flow(t))v=Math.max(v,u/H.AH)}X[t]=Math.min(1,v*.28)}const h8=i=>{const t=i*512/44100;let l=0,h=bt.length-1;if(t<bt[0]||t>=bt[h])return false;while(h-l>1){const m=l+h>>1;bt[m]<=t?l=m:h=m}const f=(t-bt[l])/(bt[h]-bt[l])*2;return Math.abs(f-Math.round(f))<.17},hh=(H.flow&&bt&&bt.length>8?H.flow>1?[...new Set([...pk(X,.28),...hats(X,T,bt).filter(i=>!flow(i)&&X[i]>(H.F2||.1)&&h8(i))])].sort((x,y)=>x-y).filter((i,k,l)=>!k||i-l[k-1]>3):hats(X,T,bt):pk(X,.28)).filter(i=>!near(cr,i)&&!(near(rd,i)&&top(6,i)/H.RD>Math.max(top(3,i)/H.HH,top(4,i)/H.OP)));
+  const op=hh.filter(i=>top(4,i)>H.OP&&top(4,i)/H.OP>top(3,i)/H.HH&&sus(i,.09,.12)>H.OS),ft=pk(K(5),H.FT),f2=ft.filter(i=>!near(hh,i)||(!H.AH||flow(i))&&top(5,i)/H.FT>Math.max(top(3,i)/H.HH,top(4,i)/H.OP)),h2=hh.filter(i=>!near(f2,i));
+  put(ps(0,H.KD),0,0);put(ps(1,H.SD),1,1);put(ps(2,H.TT).filter(i=>{if(!H.TD)return true;const n=cnt(tq,i,862),p=top(2,i),r=Math.max(top(1,i),top(0,i));return p>H.TT+H.TD*Math.max(0,n-H.TN)/10+H.TS*Math.max(0,r-.5)}),2,2);put(h2.filter(i=>!op.includes(i)),3,3);put(h2.filter(i=>op.includes(i)),3,4,1);put(rd.filter(i=>!near(h2,i)),4,6);put(cr,5,7);put(f2.filter(i=>!H.AH||flow(i)),6,5);if(H.AH)put(f2.filter(i=>!flow(i)&&!near(cr,i)&&!near(rd,i)),3,5);
   o.sort((x,y)=>x[0]-y[0]);
   // まわり（前後3秒）の流れと合わせる：少しだけ混じったライドはハイハットに、ぽつんと出た足のハイハットは捨てる
   const W=o.filter(q=>q[1]===4||q[1]===3).map(q=>[q[0],q[1]]),F=o.filter(q=>q[1]===6).map(q=>q[0]);
