@@ -8,8 +8,10 @@ function fftN(N){const lb=Math.log2(N),rev=new Uint16Array(N),cs=new Float32Arra
 const SL={f:h=>h<1000?h/(200/3):15+Math.log(h/1000)*27/Math.log(6.4),i:m=>m<15?m*200/3:1000*Math.exp((m-15)*Math.log(6.4)/27)},HT={f:h=>2595*Math.log10(1+h/700),i:m=>700*(10**(m/2595)-1)};
 // 高さごとのまとめ方。area：帯の広さで割る
 function bank(sc,sr,n,m,lo,hi,area){const a=sc.f(lo),b=sc.f(hi),p=Array.from({length:m+2},(_,i)=>sc.i(a+(b-a)*i/(m+1))),o=[];for(let k=0;k<m;k++){const w=[];let s=-1;for(let j=0;j<=n/2;j++){const f=j*sr/n,v=Math.max(0,Math.min((f-p[k])/(p[k+1]-p[k]),(p[k+2]-f)/(p[k+2]-p[k+1])));if(v>0){if(s<0)s=j;w.push(area?v*2/(p[k+2]-p[k]):v)}else if(s>=0)break}o.push([Math.max(0,s),w])}return o}
+// 長い曲でも記憶を食わないように、使う所だけをその場で計算する（65536個ずつ、3つまで覚える）
+function lazy(length,f){const B=65536,c=[[-1,null],[-1,null],[-1,null]];let u=0;const block=k=>{for(const e of c)if(e[0]===k)return e[1];const e=c[u=(u+1)%3],a=e[1]||new Float32Array(B);e[0]=-1;f(a,k*B,Math.min(length,k*B+B));e[0]=k;e[1]=a;return a};let lk=-1,lb=null;return{length,at:i=>{const k=i>>>16;if(k!==lk){lb=block(k);lk=k}return lb[i&65535]}}}
 // 2つのフレームを1回の計算で済ませる
-function mel(x,n,hop,bk,pow,scale,reflect){const T=1+Math.floor(x.length/hop),M=bk.length,o=new Float32Array(T*M),F=fftN(n),a=new Float32Array(n),b=new Float32Array(n),w=new Float32Array(n).map((_,i)=>.5-.5*Math.cos(2*Math.PI*i/n)),L=x.length,at=i=>i<0?(reflect?x[-i]||0:0):i>=L?(reflect?x[2*L-2-i]||0:0):x[i],m1=new Float32Array(n/2+1),m2=new Float32Array(n/2+1);
+function mel(x,n,hop,bk,pow,scale,reflect){const T=1+Math.floor(x.length/hop),M=bk.length,o=new Float32Array(T*M),F=fftN(n),a=new Float32Array(n),b=new Float32Array(n),w=new Float32Array(n).map((_,i)=>.5-.5*Math.cos(2*Math.PI*i/n)),L=x.length,g0=i=>i>=0&&i<L?x.at(i):0,at=i=>i<0?(reflect?g0(-i):0):i>=L?(reflect?g0(2*L-2-i):0):x.at(i),m1=new Float32Array(n/2+1),m2=new Float32Array(n/2+1);
   for(let t=0;t<T;t+=2){const p=t*hop-n/2;for(let i=0;i<n;i++){a[i]=at(p+i)*w[i];b[i]=t+1<T?at(p+hop+i)*w[i]:0}F(a,b);
     for(let k=0;k<=n/2;k++){const q=(n-k)&(n-1),lr=(a[k]+a[q])/2,li=(b[k]-b[q])/2,rr=(b[k]+b[q])/2,ri=(a[q]-a[k])/2;let u=lr*lr+li*li,v=rr*rr+ri*ri;if(pow===1){u=Math.sqrt(u);v=Math.sqrt(v)}m1[k]=u*scale;m2[k]=v*scale}
     for(let c=0;c<M;c++){const[s,g]=bk[c];let u=0,v=0;for(let j=0;j<g.length;j++){u+=m1[s+j]*g[j];v+=m2[s+j]*g[j]}o[t*M+c]=u;if(t+1<T)o[(t+1)*M+c]=v}}
@@ -20,7 +22,7 @@ async function open1(wasm,buf){const g=globalThis,old=g.fetch;g.fetch=(u,...r)=>
 async function beats(s,L,R,on){
   // 44.1kHz→22.05kHz（折り返しを防ぐ63点のフィルター）
   const K=63,h=new Float32Array(K);let sm=0;for(let i=0;i<K;i++){const t=i-31,v=(t?Math.sin(Math.PI*t*.485)/(Math.PI*t):.485)*(.42-.5*Math.cos(2*Math.PI*i/62)+.08*Math.cos(4*Math.PI*i/62));h[i]=v;sm+=v}for(let i=0;i<K;i++)h[i]/=sm;
-  const n=Math.ceil(L.length/2),x=new Float32Array(n);for(let i=0;i<n;i++){let v=0;for(let j=0;j<K;j++){const q=2*i+j-31;if(q>=0&&q<L.length)v+=(L[q]+R[q])*h[j]}x[i]=v/65536}
+  const n=Math.ceil(L.length/2),x=lazy(n,(o,a,z)=>{for(let i=a;i<z;i++){let v=0;for(let j=0;j<K;j++){const q=2*i+j-31;if(q>=0&&q<L.length)v+=(L[q]+R[q])*h[j]}o[i-a]=v/65536}});
   const{o,T}=mel(x,1024,441,bank(SL,22050,1024,128,30,11000,false),1,1/32,true);for(let i=0;i<o.length;i++)o[i]=Math.log1p(1000*o[i]);
   const C=1500,B=6,b=new Float32Array(T).fill(-1000),d=new Float32Array(T).fill(-1000),st=[];for(let p=-B;p<T-B;p+=C-2*B)st.push(p);if(T>C-2*B)st[st.length-1]=T-(C-B);
   for(let q=st.length-1;q>=0;q--){const p=st[q],z=new Float32Array(C*128);for(let t=0;t<C;t++){const u=p+t;if(u>=0&&u<T)z.set(o.subarray(u*128,u*128+128),t*128)}const r=await step('B'+q,()=>s.run({x:new ort.Tensor('float32',z,[1,C,128])})),rb=r.b,rd=r.d;for(let t=B;t<C-B;t++){const u=p+t;if(u>=0&&u<T){b[u]=rb[t];d[u]=rd[t]}}on((st.length-q)/st.length)}
@@ -107,9 +109,9 @@ function half(r,g,n,c={}){const A=c.a??5,K=c.k??6,R=[...r];const at=i=>i>=0&&i<n
 /* 打音。分けたドラムと曲全体の2枚を重ねて、1回で8種類を読む */
 let ver='';const stamp=b=>{const u=new Uint8Array(b);let h=u.length;for(let i=0;i<u.length;i+=61)h=(h*31+u[i])>>>0;return h.toString(36)};
 async function hits(s,dL,dR,L,R,on,bt){
-  const bk=bank(HT,44100,2048,250,30,22050,true),img=(A,B)=>{const n=A.length,x=new Float32Array(n);for(let i=0;i<n;i++)x[i]=(A[i]+B[i])/65536;
+  const bk=bank(HT,44100,2048,250,30,22050,true),img=(A,B)=>{const n=A.length,f0=Math.fround;
       // 大きい所の強さをそろえる
-      const e=new Float32Array(Math.ceil(n/16));let j=0;for(let i=0;i<n;i+=16)e[j++]=x[i]*x[i];e.sort();let m=0;const q=Math.max(1,Math.ceil(e.length/10));for(let i=e.length-q;i<e.length;i++)m+=e[i];const g=.1/(Math.sqrt(m/q)+1e-6);for(let i=0;i<n;i++)x[i]*=g;
+      const e=new Float32Array(Math.ceil(n/16));let j=0;for(let i=0;i<n;i+=16){const v=f0((A[i]+B[i])/65536);e[j++]=v*v}e.sort();let m=0;const q=Math.max(1,Math.ceil(e.length/10));for(let i=e.length-q;i<e.length;i++)m+=e[i];const g=.1/(Math.sqrt(m/q)+1e-6);const x=lazy(n,(o,a,z)=>{for(let i=a;i<z;i++)o[i-a]=f0((A[i]+B[i])/65536)*g});
       const{o,T}=mel(x,2048,512,bk,2,1,false);let mx=-200;for(let i=0;i<o.length;i++){o[i]=10*Math.log10(Math.max(1e-10,o[i]));if(o[i]>mx)mx=o[i]}
       // 学習のときと同じ256段階にして、記憶を4分の1に
       const u=new Uint8Array(o.length);for(let i=0;i<o.length;i++)u[i]=Math.max(0,(o[i]-mx+80)*3.1875);return{u,mx,T}};
