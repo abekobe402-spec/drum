@@ -877,7 +877,7 @@ async function readSong(){const s=S;if(!s||s.demo||s.rdx)return;const w={b:!(s.b
 /* 手が空いたら、譜面がまだの曲を順に聞き取る */
 let rdat=0;async function readNext(){
   if(rd&&!document.hidden&&performance.now()-Math.max(rd.last,rdat)>90000)rdStop(); // 反応がなくなったら、残してある所からやり直す
-  if(rd||work||busy||opening||ledit||mr||rb)return;if(S&&!S.demo&&!S.rdx&&(!S.nt||S.nv!==RV||(!S.bt.bh&&!S.bt.u))){readSong();return}
+  if(rd||work||busy||opening||ledit||mr||rb)return;if(S&&!S.demo&&!S.rdx&&(!S.nt||S.nv!==RV||(!(S.bt.bh>=BV)&&!S.bt.u))){readSong();return}
   const x=songs.find(x=>(!S||S.id!==x.id)&&lacks(x)&&!rdskip.has(x.id)&&tries(x.id)<3);if(!x)return;
   read({s:null,id:x.id,name:x.name,w:wants(x)},async()=>{const g=i=>db('data','readonly',o=>o.get(x.id+'/'+i)).then(b=>{if(!b)throw 0;return new Int16Array(b)}),d=x.mode==='five'?4:2;const t=x.set||{};return[await g(0),await g(1),await g(d),await g(d+1),t.bt&&(t.bt.nn||t.bt.u)?t.bt.at.map(v=>v/SR):x.rb?x.rb.t:null]})}
 async function read(j,src){
@@ -1074,7 +1074,7 @@ const preset=n=>{const d=S.st.findIndex(t=>t.k==='drums');S.so=n===1?d:null;S.st
 $('ky').oninput=e=>{const v=+e.target.value;if(v===key)return;const p=here();key=v;if(on)seek(p);ui();keep()};
 {let y=0;const b=$('rst'),off=()=>{clearTimeout(y);y=0;b.textContent='RESET';b.classList.remove('sure')};b.onclick=()=>{if(!S||mr)return;if(!y){b.textContent='SURE?';b.classList.add('sure');y=setTimeout(off,3500);return}off();if(on)stop();const s=S;
   s.st.forEach((t,i)=>{t.vol=100;t.on=true;$('g'+i).value=100});s.so=null;$('sp').value=100;key=0;A=B=null;loop=false;sloop=false;son=false;
-  const x=songs.find(q=>q.id===s.id),r0=s.rb||x&&x.rb;if(r0&&r0.t.length>7){useBeats(r0);oddBeats(r0)}else if(s.bt.u)beats();s.su=0;segment();s.sc=null;gains();mui();ui();silent();keep();draw();toast('RESET DONE')}}
+  const x=songs.find(q=>q.id===s.id),r0=s.rb||x&&x.rb;if(r0&&r0.t.length>7){useBeats(r0);oddBeats(r0)}else if(s.bt.u)beats();s.su=0;segment();s.sc=null;gains();mui();ui();silent();keep();draw();const old=!s.demo&&!(s.bt.bh>=BV);toast(old?'RESET DONE. READING AGAIN…':'RESET DONE');if(old){s.rdx=0;readSong()}}}
 $('nz').value=nz;$('nz').oninput=e=>{nz=+e.target.value;try{localStorage.setItem('noise',nz)}catch{}denoise();ui()};
 /* 指でなぞって移動：下の全体図は大きく、上の波形は細かく（画面の幅で5秒ぶん） */
 let was=false,drag=0;
@@ -1099,7 +1099,7 @@ mui();
 /* どのタブでも波形とタブの位置が動かないように、いちばん高いタブの高さを測って固定する */
 const fixH=()=>{const v=$('v3');if(v.hidden||!S)return;v.style.removeProperty('--ph');if(innerWidth>innerHeight&&innerHeight<520)return;let m=0;for(const i of[0,2,3]){const p=$('q'+i),h=p.hidden;p.hidden=false;p.classList.add('ms');m=Math.max(m,p.offsetHeight);p.classList.remove('ms');p.hidden=h}v.style.setProperty('--ph',m+'px');draw()};
 {let w='';new ResizeObserver(()=>{const k=innerWidth+'x'+innerHeight+$('v3').hidden+(S?S.st.length:0);if(k!==w){w=k;requestAnimationFrame(fixH)}}).observe($('v3'))}document.fonts?.ready.then(()=>fixH());
-const VER=44;$('ver').textContent='v'+VER;let vnew=0;
+const VER=45;$('ver').textContent='v'+VER;let vnew=0;
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
 /* 新しい版が出ていたら、練習や読み込みの邪魔にならないとき（トップか曲選び）に開き直す */
 const vgo=()=>{if(!vnew||on||mon||busy||opening||mr||rb||ledit||($('v0').hidden&&$('v5').hidden))return;try{if(sessionStorage.getItem('v')===String(vnew))return;sessionStorage.setItem('v',vnew)}catch{return}location.reload()};
