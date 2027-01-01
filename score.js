@@ -24,11 +24,26 @@ async function beats(s,L,R,on){
   const{o,T}=mel(x,1024,441,bank(SL,22050,1024,128,30,11000,false),1,1/32,true);for(let i=0;i<o.length;i++)o[i]=Math.log1p(1000*o[i]);
   const C=1500,B=6,b=new Float32Array(T).fill(-1000),d=new Float32Array(T).fill(-1000),st=[];for(let p=-B;p<T-B;p+=C-2*B)st.push(p);if(T>C-2*B)st[st.length-1]=T-(C-B);
   for(let q=st.length-1;q>=0;q--){const p=st[q],z=new Float32Array(C*128);for(let t=0;t<C;t++){const u=p+t;if(u>=0&&u<T)z.set(o.subarray(u*128,u*128+128),t*128)}const r=await step('B'+q,()=>s.run({x:new ort.Tensor('float32',z,[1,C,128])})),rb=r.b,rd=r.d;for(let t=B;t<C-B;t++){const u=p+t;if(u>=0&&u<T){b[u]=rb[t];d[u]=rd[t]}}on((st.length-q)/st.length)}
-  let q=level(follow(b),b);const near=i=>{let m=-9;for(let k=-2;k<3;k++)if(i+k>=0&&i+k<T)m=Math.max(m,d[i+k]);return m};let B0=bars(q,q.map(near));
+  return finish(b,d,level(follow(b),b))}
+// 拍の並び → 小節の頭と仕上げ。dr：打音が分かったあと、スネアとバスドラを目印にやり直す
+let last=null;
+function finish(b,d,q,dr){const T=b.length;let up=0,fr=free(q,b).map(([a,z])=>[q[a],q[z-1]]);
+  // ドラムが拍に合わせて鳴っている所は、テンポがあるので FREE にしない
+  if(dr){const h=[...dr.sn,...dr.kd].sort((x,y)=>x-y),q0=q;fr=fr.filter(([a,z])=>{const v=q0.filter(x=>x>=a&&x<=z).map(x=>x*.02);let c=0;for(const t of v)if(h.some(x=>Math.abs(x-t)<.06))c++;return c<v.length*.4})}
+  const inF=v=>fr.some(f=>v>=f[0]&&v<=f[1]);if(dr){const k=rock(q,dr.sn,dr.kd);q=k.q;up=k.up}else last={b,d,q};const ld=up?{q,a:0,z:q.length}:lead(q,b);q=ld.q;const near=i=>{let m=-9;for(let k=-2;k<3;k++)if(i+k>=0&&i+k<T)m=Math.max(m,d[i+k]);return m};let dl=q.map((v,i)=>i<ld.a||i>=ld.z?-1:near(Math.round(v)));let bk=0;if(dr){const e=back(q,dr.sn,dl);bk=e.filter((x,i)=>x!==dl[i]).length/Math.max(1,q.length);dl=e}let B0=bk>.4?bars(q,dl,{p:45,b:3,c:9,t:.15,t2:99}):bars(q,dl);if(B0.M>2)B0=bars2(q,dl,{fz:q.map(inF)});
   // 2拍ずつの頭がはっきり出る遅い拍＝本当は倍の速さ（速いジャズなど）。間に拍を足して4拍子にする
   if(B0.M===2){const g=q.slice(1).map((x,i)=>x-q[i]).sort((x,y)=>x-y)[q.length>>1];if(g>=22){const r=[];q.forEach((x,i)=>{r.push(x);if(i+1<q.length)r.push((x+q[i+1])/2)});B0={M:4,r:B0.r.map(x=>x*2)};q=r}}
   const hs=new Set(B0.r),fine=i=>{const k=Math.round(i),a=b[k-1],c=b[k+1],m=b[k];return i===k&&m>a&&m>c&&m>-2?k+.5*(a-c)/(a-2*m+c):i};
-  return{t:q.map(v=>+(fine(v)*.02).toFixed(3)),d:q.map(v=>{const m=near(Math.round(v));return m>0?+Math.min(9,m).toFixed(2):0}),h:q.map((_,i)=>hs.has(i)?1:0),M:B0.M}}
+  return{t:q.map(v=>+(fine(v)*.02).toFixed(3)),d:q.map(v=>{const m=near(Math.round(v));return m>0?+Math.min(9,m).toFixed(2):0}),h:q.map((_,i)=>hs.has(i)?1:0),M:B0.M,v:2,fr:fr.map(([a,z],i)=>[q.filter(x=>x<a).length<16?0:+(a*.02-.03).toFixed(3),z>=q[q.length-1]-1?1e6:+(z*.02+.03).toFixed(3)])}}
+// 出だしと終わり：拍の自信が低い所（自由なテンポのイントロなど）は、はっきりした所の速さで逆算する
+function lead(q,b){const n=q.length,sg=x=>1/(1+Math.exp(-x)),p=q.map(v=>{const i=Math.round(v);return sg(Math.max(b[i-1]??-9,b[i]??-9,b[i+1]??-9))}),av=(a,z)=>{let s=0;for(let i=a;i<z;i++)s+=p[i];return s/Math.max(1,z-a)},W=16,none={q,a:0,z:n};if(n<48)return none;
+  const med=(a,z)=>{const g=[];for(let i=a;i+1<z;i++)g.push(q[i+1]-q[i]);g.sort((x,y)=>x-y);return(q[z-1]-q[a])/(z-1-a)*0+g[g.length>>1]};
+  const sure=i=>av(i,i+W)>=.8&&Math.max(...q.slice(i,i+W).map((v,k)=>k?Math.abs((v-q[i+k-1])/med(i,i+W)-1):0))<.2;
+  let a=0;while(a+W<=n&&!sure(a))a++;let z=n;while(z-W>=0&&!sure(z-W))z--;if(a+W>n||z<=a)return none;while(a<n&&p[a]<.6)a++;while(z>a&&p[z-1]<.6)z--;
+  const o=q.slice(a,z),avg=(i,j)=>(q[j]-q[i])/(j-i);let A=0,Z=o.length;
+  if(a>=8&&av(0,a)<.6){const d=avg(a,Math.min(z-1,a+32)),h=[];for(let t=q[a]-d;t>=0;t-=d)h.unshift(Math.round(t));A=h.length;o.unshift(...h)}else{o.unshift(...q.slice(0,a))}
+  Z=o.length;if(n-z>=8&&av(z,n)<.6){const d=avg(Math.max(a,z-33),z-1);for(let t=q[z-1]+d;t<b.length-2;t+=d)o.push(Math.round(t))}else{o.push(...q.slice(z));Z=o.length}
+  return{q:o,a:A,z:Z}}
 // 数え方（半分・倍）が途中で変わったら、長いほうに全体をそろえる
 function level(q,b){const n=q.length;if(n<16)return q;const g=q.slice(1).map((x,i)=>x-q[i]),md=i=>{const a=g.slice(Math.max(0,i-2),i+3).sort((x,y)=>x-y);return a[a.length>>1]},k=[],w={};let r=md(4);
   for(let i=0;i<g.length;i++){const m=md(i),c=Math.max(-2,Math.min(2,Math.round(Math.log2(m/r)))),e=Math.abs(Math.log2(m/r)-c);if(e<.3)r=r*.85+m/2**c*.15;k.push(c);w[c]=(w[c]||0)+g[i]}
@@ -47,10 +62,35 @@ function follow(b,o={lam:90,w:.5,bn:1,pr:.3}){const F=50,n=b.length,lam=o.lam??6
   let bv=-1e9,bt=0,q=0;for(let t=Math.max(0,n-hi);t<n;t++)for(let k=0;k<K;k++){const v=S[t*K+k]+cs[n]-cs[t+1];if(v>bv){bv=v;bt=t;q=k}}
   const r=[];while(bt>=0){r.push(bt);const a=bk[bt*K+q],p=bt-(q+lo);if(a===255||p<0)break;bt=p;q=a}r.reverse();return r}
 // 拍の並びと頭の確からしさ → 小節の頭。拍子は1つを土台に、たまの余り・不足だけ許す
-function bars(t,dl,o={p:16,b:3,c:9,t:.15,t2:1}){const n=t.length,cl=x=>Math.max(-(o.c??5),Math.min(o.c??5,x)),g=dl.map(x=>cl(x+(o.b??1))),P=o.p??9,one=M=>{const S=new Float64Array(n+8).fill(-1e9),bk=new Int32Array(n+8).fill(-1);for(let i=0;i<Math.min(M,n);i++)S[i]=g[i];
+function bars(t,dl,o={p:45,b:3,c:9,t:.15,t2:1}){const n=t.length,cl=x=>Math.max(-(o.c??5),Math.min(o.c??5,x)),g=dl.map(x=>cl(x+(o.b??1))),P=o.p??9,one=M=>{const S=new Float64Array(n+8).fill(-1e9),bk=new Int32Array(n+8).fill(-1);for(let i=0;i<Math.min(M,n);i++)S[i]=g[i];
     for(let i=0;i<n;i++)for(let L=1;L<=7;L++){const e=i+L;if(e>n+6)break;let v=S[i];for(let k=1;k<L&&i+k<n;k++)v-=.25*Math.max(0,g[i+k]);if(L!==M)v-=P+(L<2?4:0);if(e<n)v+=g[e];if(v>S[e]){S[e]=v;bk[e]=i}}
     let e=n;for(let k=n;k<n+Math.min(M,7);k++)if(S[k]>S[e])e=k;const r=[];let i=bk[e];while(i>=0){r.push(i);i=bk[i]}return{s:S[e]/n*(1),r:r.reverse(),M}};
   const c=[4,3,2].map(one);c[1].s-=(o.t??.15);c[2].s-=(o.t2??.5);c.sort((a,b)=>b.s-a.s);return c[0]}
+// 2拍4拍のスネアを目印に、数える速さ（半分になっていないか）と小節の頭を曲全体から決める
+function rock(q,sn,kd){const n=q.length;if(n<32)return{q,up:0};const nr=(L,x)=>{let l=0,h=L.length-1;if(h<0)return 9;while(l<h){const m=l+h>>1;L[m]<x?l=m+1:h=m}return Math.min(Math.abs(L[l]-x),l?Math.abs(L[l-1]-x):9)};
+  const t=q.map(v=>v*.02),md=i=>(t[i]+t[i+1])/2,s0=[],s1=[],k0=[],k1=[];for(let i=0;i+1<n;i++){const e=Math.min(.06,(t[i+1]-t[i])*.12);s0.push(nr(sn,t[i])<e?1:0);s1.push(nr(sn,md(i))<e?1:0);k0.push(nr(kd,t[i])<e?1:0);k1.push(nr(kd,md(i))<e?1:0)}
+  // 16拍ずつの区間で、スネアが「拍と拍の間」か「毎拍」に続くか数える
+  let yes=0,all=0;const W=16,av=(a,i)=>{let s=0;for(let j=i;j<i+W;j++)s+=a[j];return s/W};for(let i=0;i+W<=s0.length;i+=8){const a=av(s0,i),m=av(s1,i),x=av(k0,i),y=av(k1,i);if(a+m<.3)continue;all++;if(m>=.7&&a<=.3&&x>.3||a>=.75&&m<=.25&&y>=.4&&y>x)yes++}
+  const g=t.slice(1).map((v,i)=>v-t[i]).sort((a,b)=>a-b)[n>>1];
+  if(!(all>=3&&yes/all>=.6&&g>=.44))return{q,up:0,r:yes/Math.max(1,all)};const o=[];q.forEach((v,i)=>{o.push(v);if(i+1<n)o.push((v+q[i+1])/2)});return{q:o,up:1,r:yes/all}}
+// 小節の頭の目印：前後8拍で、スネアが1拍おきに続く所は、スネアでない拍のほうを頭にする
+function back(q,sn,dl){const nr=(L,x)=>{let l=0,h=L.length-1;if(h<0)return 9;while(l<h){const m=l+h>>1;L[m]<x?l=m+1:h=m}return Math.min(Math.abs(L[l]-x),l?Math.abs(L[l-1]-x):9)},on=q.map(v=>nr(sn,v*.02)<.06?1:0);
+  return dl.map((e,i)=>{let a=0,na=0,c=0,nc=0;for(let j=Math.max(0,i-8);j<=Math.min(on.length-1,i+8);j++)if((j-i)&1){c+=on[j];nc++}else{a+=on[j];na++}const r=c/Math.max(1,nc)-a/Math.max(1,na);return Math.abs(r)>.7?e+7*Math.sign(r):e})}
+// 拍の並びと頭の確からしさ → 小節の頭。曲全体を見て、途中で拍子が変わる所（8分の6など）は3拍ずつに切り替える
+function bars2(t,dl,o={}){const n=t.length,C=9,cl=x=>Math.max(-C,Math.min(C,x)),g=dl.map(x=>cl(x+3)),P=o.p??45,Q=o.q??60,ms=o.ms||[4,3],fz=o.fz,pr=o.pr||[0,.15*4];
+  const K=ms.length,N=n+8,S=ms.map(()=>new Float64Array(N).fill(-1e9)),bi=ms.map(()=>new Int32Array(N).fill(-1)),bm=ms.map(()=>new Int8Array(N).fill(-1));
+  for(let k=0;k<K;k++)for(let i=0;i<Math.min(ms[k],n);i++)S[k][i]=g[i];
+  for(let i=0;i<n;i++){for(let k=0;k<K;k++)for(let j=0;j<K;j++)if(j!==k&&S[j][i]-Q>S[k][i]&&!(bm[j][i]===k&&bi[j][i]===i)){S[k][i]=S[j][i]-Q;bi[k][i]=i;bm[k][i]=j}
+    for(let k=0;k<K;k++){if(S[k][i]<-1e8)continue;for(let L=1;L<=7;L++){const e=i+L;if(e>=N)break;let v=S[k][i]-pr[k]*L/4;for(let u=1;u<L&&i+u<n;u++)v-=.25*Math.max(0,g[i+u]);if(L!==ms[k])v-=fz&&fz[i]?1:P+(L<2?4:0);if(e<n)v+=g[e];if(v>S[k][e]){S[k][e]=v;bi[k][e]=i;bm[k][e]=k}}}}
+  let bs=-1e9,k=0,i=n;for(let a=0;a<K;a++)for(let e=n;e<N;e++)if(S[a][e]>bs){bs=S[a][e];k=a;i=e}
+  const r=[],m=[];let first=1;while(i>=0){if(!first&&r[r.length-1]!==i){r.push(i);m.push(k)}first=0;const a=bi[k][i],c=bm[k][i];if(a<0)break;k=c;i=a}r.reverse();m.reverse();
+  const w={};m.forEach((v,j)=>{w[ms[v]]=(w[ms[v]]||0)+((r[j+1]??n)-r[j])});const M=+Object.entries(w).sort((a,b)=>b[1]-a[1])[0][0];return{s:bs/n,r,M,w}}
+// テンポのない所（自由な前奏・拍手など）を探す。拍AIの反応が続かない区間は FREE とし、小節線を引かない
+function free(q,b){const n=q.length,sg=x=>1/(1+Math.exp(-x)),W=16;if(n<48)return[];const p=q.map(v=>{const i=Math.round(v);return sg(Math.max(b[i-1]??-9,b[i]??-9,b[i+1]??-9))}),av=i=>{const a=Math.max(0,Math.min(n-W,i-W/2));let s=0;for(let j=a;j<a+W;j++)s+=p[j];return s/W};
+  const m=q.map((_,i)=>av(i)),o=[];let i=0;while(i<n){if(m[i]>=.4){i++;continue}let a=i,z=i;while(a>0&&m[a-1]<.65)a--;while(z<n&&m[z]<.65)z++;
+    // 端は、拍の反応が続き始める所まで寄せる
+    while(a<z&&p[a]>.6)a++;while(z>a&&p[z-1]>.6)z--;if(z-a>=12)o.push([a,z]);i=Math.max(z,i+1);while(i<n&&m[i]<.65)i++}
+  const r=[];for(const x of o){const l=r[r.length-1];if(l&&x[0]-l[1]<24)l[1]=x[1];else r.push(x)}if(r.length&&r[0][0]<8)r[0][0]=0;if(r.length&&n-r[r.length-1][1]<8)r[r.length-1][1]=n;return r}
 /* 打音。分けたドラムと曲全体の2枚を重ねて、1回で8種類を読む */
 let ver='';const stamp=b=>{const u=new Uint8Array(b);let h=u.length;for(let i=0;i<u.length;i+=61)h=(h*31+u[i])>>>0;return h.toString(36)};
 async function hits(s,dL,dR,L,R,on,bt){
@@ -63,10 +103,26 @@ async function hits(s,dL,dR,L,R,on,bt){
   const a=img(dL,dR);on(.08);const b=img(L,R);on(.16);const T=Math.min(a.T,b.T),P=new Float32Array(T*8),V=new Float32Array(T*8),C=1000,Q=60;
   for(let p=0;p<T;p+=C-2*Q){const f=Math.max(0,p-Q),z=Math.min(T,f+C),N=z-f,r=await step('k'+ver+'_'+p,()=>{const x=new Float32Array(2*N*250);[a,b].forEach((m,c)=>{for(let i=0,j=f*250,k=c*N*250;i<N*250;i++)x[k+i]=m.u[j+i]/3.1875+m.mx-80});return s.run({x:new ort.Tensor('float32',x,[1,2,N,250])})});
     for(let t=p;t<(z===T?T:z-Q);t++)for(let c=0;c<8;c++){P[t*8+c]=r.on[(t-f)*8+c];V[t*8+c]=r.vel[(t-f)*8+c]}on(.16+.84*z/T);if(z===T)break}
-  return notes(P,V,T,bt,high(dL,dR))}
+  // 曲全体の打音が出そろったので、2拍4拍のスネアを目印に拍をもう一度確かめる
+  if(last){const at=(c,th)=>{const r=[];for(let i=2;i<T-2;i++){const v=P[i*8+c];if(v>th&&v>=P[i*8-8+c]&&v>=P[i*8+8+c]&&(!r.length||i*512/44100-r[r.length-1]>.05))r.push(i*512/44100)}return r},f=finish(last.b,last.d,last.q,{sn:at(1,.6),kd:at(0,.6)});post('beats',{b:f});bt=f.t}
+  return crash(hand(notes(P,V,T,bt,high(dL,dR)),P,T,{b:3.5,k:.7}),P,T)}
+// クラッシュ：バスドラかスネアと同時で、流れの中で単発の「開いたハット・ライド」は、クラッシュの確からしさがあればクラッシュにする
+function crash(o,P,T){const top=t=>{const i=Math.round(t*44100/512);let m=0;for(let d=-3;d<=3;d++)if(i+d>=0&&i+d<T)m=Math.max(m,P[(i+d)*8+7]);return m},K=o.filter(q=>q[1]<2).map(q=>q[0]),C=o.filter(q=>q[1]===5).map(q=>q[0]);
+  return o.map(q=>{if(!(q[1]===4||q[1]===3&&q[4])||top(q[0])<.35||!K.some(t=>Math.abs(t-q[0])<.04)||C.some(t=>Math.abs(t-q[0])<.35))return q;let n=0;for(const z of o)if(z!==q&&z[1]===q[1]&&!!z[4]===!!q[4]&&Math.abs(z[0]-q[0])<1.2)n++;return n>2?q:[q[0],5,q[2],q[3]]})}
+// 右手はハイハットかライドか：前後の流れ（±w秒の確からしさ）と、足のハイハットが規則的に踏まれているかで決める
+function hand(o,P,T,c={}){const w=c.w??4,b=c.b??2,k0=c.k??.5,lg=x=>Math.log(Math.max(.01,Math.min(.99,x))/(1-Math.max(.01,Math.min(.99,x)))),top=(i,ch)=>{let m=0;for(let d=-3;d<=3;d++)if(i+d>=0&&i+d<T)m=Math.max(m,P[(i+d)*8+ch]);return m};
+  const fi=[];for(let i=3;i<T-3;i++){const v=P[i*8+5];if(v>(c.f??.5)&&v>=P[i*8-3]&&v>=P[i*8+13]&&(!fi.length||i-fi[fi.length-1]>5))fi.push(i)}const ft=fi.map(i=>i*512/44100),e=o.filter(q=>(q[1]===3&&!q[4])||q[1]===4),L=e.map(q=>{const i=Math.round(q[0]*44100/512);return Math.max(-4,Math.min(4,lg(top(i,6))-lg(top(i,3))))});let a=0,z=0,s=0,fa=0,fz=0;const O=new Map(),RG=[];
+  e.forEach((q,i)=>{while(z<e.length&&e[z][0]<=q[0]+w)s+=L[z++];while(e[a][0]<q[0]-w)s-=L[a++];while(fz<ft.length&&ft[fz]<=q[0]+w)fz++;while(fa<fz&&ft[fa]<q[0]-w)fa++;const n=fz-fa;let rg=0;if(n>=5){const g=[];for(let j=fa+1;j<fz;j++)g.push(ft[j]-ft[j-1]);g.sort((x,y)=>x-y);const m=g[g.length>>1];rg=g.filter(x=>Math.abs(x/m-Math.round(x/m))<.15&&x>m*.7).length>=g.length*.75?1:0}
+    RG.push(rg);const m=s/(z-a)+(rg?b:0),v=m*(1-k0)*2+L[i]*k0;if(z-a>=(c.n??8)&&Math.abs(m)>(c.t??.3)){const r=v>0;if(r!==(q[1]===4))O.set(q,r?4:3)}});
+  const r=o.map(q=>O.has(q)?[q[0],O.get(q),q[2],q[3]]:q);if(c.nf)return r;
+  // 手がライドにいて、足が規則的な所：足のハイハットを書き足す（手のハイハットと取り違えた分は足に直す）
+  const rd=r.filter(q=>q[1]===4),h=r.filter(q=>q[1]===3||q[1]===6),nr=(L,t,d)=>L.find(q=>Math.abs(q[0]-t)<d),G=e.map(q=>q[0]);
+  fi.forEach((i,k)=>{const t=ft[k];let j=0;while(j<G.length-1&&G[j]<t)j++;if(!RG[j])return;const n=rd.filter(q=>Math.abs(q[0]-t)<w).length,m=r.filter(q=>q[1]===3&&Math.abs(q[0]-t)<w).length;if(n<m*1.5||n<4)return;const x=nr(h,t,.045);if(x){if(x[1]===3&&P[i*8+5]>P[i*8+3])x[1]=6;return}r.push([+t.toFixed(3),6,.5,+P[i*8+5].toFixed(2)])});
+  return r.sort((x,y)=>x[0]-y[0])}
+
 /*NOTES*/
 // 種類ごとの「打った」とみなす確からしさ。V0〜V7は、これより弱い音を捨てる境目（ほかの楽器の音をタムとまちがえるのを防ぐ）。ここだけ直せばよい（tune.js が書き換える）
-const TH={AH:.85,RF:2.8,F2:.2,KD:.65,SD:.65,TT:.7,HH:.75,OP:.75,FT:.65,RD:.5,CR:.8,CL:.5,CS:-9,OS:-9,RN:5,RS:.5,FN:3,flow:2,V0:.3,V1:0,V2:0,V6:.3,V7:0,TD:.08,TN:14,TS:0};
+const TH={AH:0.85,RF:2.8,F2:0.2,KD:0.65,SD:0.72,TT:0.7,HH:0.68,OP:0.75,FT:0.65,RD:0.5,CR:0.8,CL:0.65,CS:-9,OS:-9,RN:3,RS:0.5,FN:3,flow:2,V0:0.3,V1:0,V2:0,V6:0,V7:0,TD:0.08,TN:14,TS:0};
 /* 確からしさ → 音符 [秒, 種類, 強さ, 確率, 開なら1] */
 function notes(P,V,T,bt,hz,H=TH){
   const col=f=>{const x=new Float32Array(T);for(let t=0;t<T;t++)x[t]=f(t*8);return x},K=c=>col(i=>P[i+c]),pk=(X,th)=>{const r=[];for(let i=0;i<T;i++){const v=X[i];if(v<=th)continue;let m=true;for(let k=-3;k<=3;k++)if(i+k>=0&&i+k<T&&X[i+k]>v){m=false;break}if(m&&(!r.length||i-r[r.length-1]>3))r.push(i)}return r},
@@ -95,7 +151,7 @@ let hiC=null;function high(L,R){if(hiC)return hiC;const bq=(f,Q)=>{const w=2*Mat
   const ref=e.slice().sort()[Math.floor(m*.95)]||0,pk=t=>{const k=Math.round(t*100);let v=-120;for(let j=Math.max(0,k-2);j<k+4&&j<m;j++)v=Math.max(v,e[j]);return v},lev=(t,x,y)=>{const i=Math.round((t+x)*100),j=Math.round((t+y)*100);if(j>=m)return-100;let v=0;for(let k=i;k<j;k++)v+=e[k];return v/(j-i)};return hiC={ref,pk,lev}}
 onmessage=async e=>{const d=e.data;have=d.have||{};try{
   let b=null,h=null;const nb=d.beat?.5:0;
-  if(d.beat){const s=await open1(d.wasm.slice(0),d.beat);b=await beats(s,d.L,d.R,v=>post('run',{v:v*(d.hits?.6:1)}));try{await s.release()}catch{}post('beats',{b})}
+  last=null;if(d.beat){const s=await open1(d.wasm.slice(0),d.beat);b=await beats(s,d.L,d.R,v=>post('run',{v:v*(d.hits?.6:1)}));try{await s.release()}catch{}post('beats',{b})}
   if(d.hits){ver=stamp(d.hits);const s=await open1(d.wasm.slice(0),d.hits);h=await hits(s,d.dL,d.dR,d.L,d.R,v=>post('run',{v:d.beat?.6+v*.4:v}),b?b.t:d.bt);post('hits',{h})}
   post('done',{})}catch(x){post('error',{v:String(x&&x.message||x)})}};
 post('ready',{});
